@@ -1,0 +1,404 @@
+#menu.launch {
+  --orange: #ff6428;
+  --gutter: max(4vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  --rule: 1px solid #bcd3ea35;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) var(--gutter) env(safe-area-inset-bottom);
+  background: radial-gradient(ellipse at 30% 43%, #344451, #101b26 50%, #070e16 90%);
+  overflow: hidden;
+  text-transform: none;
+  isolation: isolate;
+}
+#menu.launch[open] {
+  display: grid;
+  grid-template-rows: clamp(49px, 11vh, 82px) minmax(0, 1fr) clamp(58px, 14vh, 100px);
+}
+#menu.launch::backdrop {
+  background: #080f17;
+  backdrop-filter: none;
+}
+#menu.launch [hidden] {
+  display: none !important;
+}
+#menu.launch button {
+  margin: 0;
+  min-height: 0;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  color: #edf4fb;
+  background: none;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65em;
+  font: 800 italic clamp(14px, 1.6vw, 23px) Barlow;
+  cursor: pointer;
+}
+#menu.launch button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+#menu.launch svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  width: 1.38em;
+  height: 1.38em;
+  flex: none;
+}
+#menu.launch .headrail,
+#menu.launch .dock {
+  display: flex;
+  align-items: center;
+  position: relative;
+  z-index: 2;
+  border-bottom: var(--rule);
+}
+#menu.launch .headrail {
+  gap: 2.3vw;
+}
+.headrail strong {
+  font: italic 800 clamp(17px, 2.1vw, 36px) Barlow;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+.headrail strong em {
+  color: #ff844d;
+}
+.headrail i {
+  display: inline-block;
+  transform: skewX(-27deg);
+  width: 0.2em;
+  height: 0.68em;
+  margin: 0 0.43em 0 0.09em;
+  background: #ff6228;
+  box-shadow: 0.27em 0 #ff9a57;
+}
+#pilotRank,
+#balance,
+#menu.launch #driveKind,
+#motorBay span {
+  font: 600 clamp(10px, 1.15vw, 16px) Barlow;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b5c8d5;
+}
+#pilotRank {
+  padding-left: 2vw;
+  border-left: var(--rule);
+}
+#balance {
+  margin-left: auto;
+  white-space: nowrap;
+  color: #ffce91;
+  letter-spacing: 0.06em;
+}
+#menu.launch #deckPrefs {
+  height: 100%;
+  width: 44px;
+}
+#menu.launch .dock {
+  border-bottom: 0;
+  border-top: var(--rule);
+  align-items: stretch;
+}
+#menu.launch .dock button {
+  flex: 1;
+  color: #a8bbca;
+  position: relative;
+  text-transform: uppercase;
+  font-size: clamp(11px, 1.4vw, 20px);
+}
+#menu.launch button[aria-pressed='true'] {
+  color: white;
+  background: linear-gradient(#ff72272b, transparent);
+  box-shadow: inset 0 3px var(--orange);
+}
+#menu.launch button[aria-pressed='true'] svg {
+  color: #ff854f;
+}
+#menu.launch .deckPage {
+  min-height: 0;
+  min-width: 0;
+}
+#deckHome {
+  display: grid;
+  grid-template-columns: 65% 35%;
+  align-items: center;
+}
+#motorBay {
+  position: relative;
+  height: 100%;
+  min-width: 0;
+}
+#motorBay:before {
+  content: '';
+  position: absolute;
+  inset: 0 -5% 0 -9%;
+  background:
+    linear-gradient(90deg, #0c1722aa, transparent 54%, #101b26),
+    linear-gradient(0deg, #0a121b 2%, #13212e 28%, transparent 65%),
+    repeating-linear-gradient(90deg, transparent 0 13%, #16212b 13.2% 13.9%),
+    url('./skyline.webp') center 47% / cover;
+  opacity: 0.71;
+  mask-image: linear-gradient(90deg, #000 75%, transparent);
+}
+#motorBay:after {
+  content: '';
+  position: absolute;
+  left: 3%;
+  right: 10%;
+  height: 2px;
+  top: 12%;
+  transform: skewX(-35deg);
+  background: linear-gradient(
+    90deg,
+    #ff8440 0 17%,
+    transparent 17% 18%,
+    #ffbf90 18% 20%,
+    transparent 20% 21%,
+    #ffb47a 21% 22%,
+    transparent 22%
+  );
+}
+#displayRig {
+  position: absolute;
+  inset: 1% -4% 3% -7%;
+  overflow: hidden;
+}
+#motorBay span {
+  position: absolute;
+  bottom: 3%;
+  left: 0;
+  font-size: clamp(8px, 1vw, 13px);
+}
+.driveInfo {
+  position: relative;
+  padding-left: 2vw;
+}
+#menu.launch #driveKind {
+  color: #ffa76e;
+  letter-spacing: 0.21em;
+}
+#menu.launch #driverCar {
+  font: italic 700 clamp(29px, min(6vw, 11vh), 97px) / 0.99 'Barlow Condensed';
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  margin: 1.4vh 0;
+}
+#fleetStat {
+  color: #c2d2dd;
+  font-size: clamp(12px, 1.46vw, 21px);
+}
+#menu.launch #resume {
+  margin-top: 5vh;
+  width: 98%;
+  background: linear-gradient(104deg, #ff924b, #ff5927);
+  color: #15151b;
+  clip-path: polygon(5% 0, 100% 0, 95% 100%, 0 100%);
+  text-transform: uppercase;
+  font-size: clamp(22px, 3.1vw, 50px);
+  height: clamp(44px, 12vh, 81px);
+}
+#menu.launch #browseRides {
+  width: 98%;
+  height: clamp(39px, 10vh, 74px);
+}
+#browseRides b {
+  color: #ff864a;
+  font-size: 1.5em;
+}
+#deckModes {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 2vh 0 3vh;
+  gap: 2vh;
+}
+#genres {
+  display: flex;
+  gap: 0.65vw;
+}
+#menu.launch #genres button {
+  flex: 1;
+  height: clamp(38px, 9vh, 68px);
+  font-size: clamp(12px, 1.55vw, 24px);
+  color: #becddc;
+}
+#menu.launch #genres button[aria-pressed='true'] {
+  color: #ffac73;
+}
+#linecards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 1.05vw;
+  min-height: 0;
+}
+#menu.launch #linecards .modePoster {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  background: #203344;
+  padding: 1.3vw 1.15vw;
+  border: var(--rule);
+  border-radius: 6px;
+  line-height: 1.04;
+  text-transform: uppercase;
+  font-family: 'Barlow Condensed', sans-serif;
+  font-size: clamp(15px, min(2.15vw, 4.6vh), 36px);
+  overflow-wrap: anywhere;
+}
+.modePoster:before,
+.modePoster:after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  z-index: -1;
+}
+.modePoster:before {
+  background: var(--shot) center 55% / cover;
+  transform: scale(1.25);
+}
+#menu.launch .modePoster:after {
+  content: attr(data-number);
+  color: #ffe4cf;
+  padding: 1vw;
+  letter-spacing: 0.12em;
+  font: italic 800 clamp(12px, 1.5vw, 25px) Barlow;
+  background: linear-gradient(#0b121bc7, transparent 30%, #050a1061 48%, #050a10 97%);
+  border-bottom: 3px solid var(--orange);
+}
+#menu.launch .deckScroll {
+  overflow: auto;
+  padding: 3vh 0;
+  overscroll-behavior: contain;
+}
+#menu.launch h2 {
+  font: italic 700 clamp(22px, 3vw, 47px) 'Barlow Condensed';
+  margin: 0 0 2vh;
+  text-transform: uppercase;
+}
+#switches,
+#routes,
+#partsDesk {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+#menu.launch .deckScroll button {
+  background: #203040;
+  padding: 13px 15px;
+  min-height: 48px;
+  border: var(--rule);
+  text-align: center;
+  font-size: clamp(13px, 1.6vw, 21px);
+}
+#menu.launch #routes button {
+  min-height: 29vh;
+  align-items: end;
+  text-transform: uppercase;
+  background:
+    linear-gradient(transparent, #060c16),
+    var(--poster) center/cover;
+}
+#worldMenu {
+  --poster: url('./cards/mirage.jpg');
+}
+#travel {
+  --poster: url('./cards/driveMenu.jpg');
+}
+#coast {
+  --poster: url('./cards/skyjackMode.jpg');
+}
+#menu.launch #workshop,
+#menu.launch #sponsor {
+  grid-column: 1/-1;
+}
+#menu.launch #workshop > div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+#menu.launch #workshop button {
+  flex-wrap: wrap;
+}
+#menu.launch #deckSettings :is(details, small, #records, p) {
+  display: block;
+  margin: 12px 0;
+  font-size: 14px;
+  line-height: 1.38;
+}
+#menu.launch summary {
+  cursor: pointer;
+}
+@media (max-aspect-ratio: 1/1) {
+  #deckHome {
+    grid-template-columns: 1fr;
+    grid-template-rows: 54% 46%;
+    text-align: center;
+  }
+  .driveInfo {
+    padding: 0;
+  }
+  #menu.launch #driverCar {
+    font-size: clamp(30px, 9vw, 59px);
+  }
+  #menu.launch #resume {
+    margin: 2vh auto 0;
+    height: 7vh;
+  }
+  #menu.launch #browseRides {
+    height: 6vh;
+  }
+  #menu.launch .dock {
+    max-height: 90px;
+  }
+  #menu.launch .dock button {
+    flex-direction: column;
+    font-size: clamp(9px, 2.7vw, 16px);
+  }
+  #pilotRank {
+    display: none;
+  }
+  #menu.launch[open] {
+    grid-template-rows: 60px minmax(0, 1fr) 78px;
+  }
+  #linecards {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-rows: clamp(140px, 24vh, 280px);
+    overflow: auto;
+    gap: 10px;
+  }
+  #menu.launch #linecards .modePoster {
+    padding: 14px;
+    font-size: 21px;
+  }
+  #genres {
+    flex-wrap: wrap;
+  }
+  #menu.launch #genres button {
+    flex-basis: 30%;
+    height: 36px;
+  }
+  #switches,
+  #routes,
+  #partsDesk {
+    grid-template-columns: 1fr 1fr;
+  }
+  #menu.launch #routes button {
+    min-height: 20vh;
+  }
+}

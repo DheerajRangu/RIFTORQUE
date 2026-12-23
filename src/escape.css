@@ -1,0 +1,150 @@
+#menu #last90 {
+  background: linear-gradient(115deg, #ff553e, #ffb351);
+  color: #1b1114;
+  font-weight: 900;
+  font-style: italic;
+}
+#hud #escape90 {
+  position: absolute;
+  top: calc(var(--bar) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(38vw, 330px);
+  padding: 6px 10px 8px;
+  background: linear-gradient(110deg, #100e16f5, #111b2cdc);
+  border-radius: 6px;
+  box-shadow: 0 3px 14px #0005;
+  color: #fff;
+  font:
+    700 clamp(11px, 1.7vw, 15px) / 1.18 'Barlow Condensed',
+    sans-serif;
+  pointer-events: none;
+  text-align: center;
+}
+#escape90 > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#escape90 strong {
+  font:
+    italic 900 1.6em/1 'Barlow',
+    sans-serif;
+  color: #ffb654;
+  font-variant-numeric: tabular-nums;
+}
+#charge90 {
+  color: #7cf5ff;
+  letter-spacing: 0.05em;
+  font-size: 0.93em;
+}
+.rail90 {
+  margin-top: 4px;
+  height: 3px;
+  background: #ffffff38;
+}
+.rail90 i {
+  display: block;
+  height: 100%;
+  background: #62eafb;
+  transform-origin: left;
+}
+#escape90.hot strong,
+#escape90.hot #charge90 {
+  color: #ff8066;
+}
+#escape90.hot .rail90 i {
+  background: #ff704a;
+}
+#hud.running90 :is(#mission, #trick, #quickFix, #cityNav, #driveCard, #worldCard) {
+  display: none !important;
+}
+@media (max-height: 460px) {
+  #hud #escape90 {
+    top: calc(var(--bar) + 40px);
+    padding: 4px 7px;
+  }
+}
+#hud.running90 #alt {
+  display: none !important;
+}
+#hud.running90 #notice {
+  top: 35%;
+  font-size: clamp(12px, 2vw, 19px);
+}
+#hud.running90 #escape90 {
+  margin-top: 9px;
+}
+#finish90 {
+  width: min(440px, 90vw);
+  padding: 24px;
+  background: linear-gradient(123deg, #141b2a, #08131f);
+  color: white;
+  border: 1px solid #425569;
+  border-top: 4px solid #ffad48;
+  border-radius: 12px;
+}
+#finish90::backdrop {
+  background: #03091099;
+}
+#finish90 small {
+  color: #77ebe7;
+  letter-spacing: 0.13em;
+}
+#finish90 h2 {
+  font:
+    italic 900 clamp(26px, 5vw, 40px) / 1 'Barlow Condensed',
+    sans-serif;
+  margin: 0.4em 0;
+}
+#finish90 p {
+  margin: 0 0 18px;
+  color: #dce0ea;
+  font-size: 16px;
+}
+#finish90 button {
+  width: 100%;
+  margin: 0;
+  text-align: center;
+  padding: 12px 6px;
+  border-radius: 6px;
+  background: #2b3b52;
+  color: white;
+  font-weight: 800;
+  min-height: 44px;
+}
+#finish90 #retry90 {
+  background: #ffb755;
+  color: #111c28;
+}
+.choices90 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#finish90 #hard90 {
+  grid-column: 1/-1;
+  background: #652537;
+  color: #ffe9dd;
+}
+#fuse90 {
+  color: #ffcc7d;
+  font-weight: 900;
+}
+#escape90.hot #fuse90 {
+  color: #ff8465;
+}
+#menu #disaster90 {
+  background: linear-gradient(110deg, #9d2438, #63233e);
+  color: #fff;
+  font-weight: 900;
+  font-style: italic;
+}
+#danger90 {
+  background: #901e32;
+  color: white;
+  padding: 4px 0;
+  margin-top: 4px;
+  letter-spacing: 0.03em;
+}

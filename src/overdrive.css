@@ -1,0 +1,245 @@
+#menu #driveMenu,
+#driveCard {
+  background: linear-gradient(108deg, #ffe174, #ff9e43);
+  color: #101426;
+  font-weight: 800;
+  font-style: italic;
+}
+#menu #driveMenu {
+  width: calc(100% - 8px);
+}
+#driveCard,
+#driveHud {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(var(--bar) + 57px);
+}
+#driveCard {
+  pointer-events: auto;
+  padding: 8px 14px;
+  font-size: 14px;
+  white-space: nowrap;
+  clip-path: polygon(7% 0, 100% 0, 94% 100%, 0 100%);
+  box-shadow: 0 4px 18px #0a101e77;
+}
+#driveCard span {
+  font-size: 11px;
+  margin-left: 6px;
+}
+#driveCard i {
+  color: #182435;
+  font-style: normal;
+}
+#driveBoard {
+  width: min(740px, 95vw);
+  max-height: 94dvh;
+  padding: clamp(14px, 3vh, 28px);
+  border: 1px solid #739abc7a;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 85% -20%, #4e3652, transparent 53%),
+    linear-gradient(125deg, #14253b, #070f20 76%);
+  color: #f5faff;
+  overflow: auto;
+}
+#driveBoard * {
+  touch-action: pan-y;
+}
+#driveBoard .driveHeader,
+.driveActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#driveBoard small {
+  letter-spacing: 0.16em;
+  font-size: 11px;
+  color: #8ffaff;
+}
+#driveTitle {
+  font: italic 700 clamp(31px, 6vh, 52px) / 1 'Barlow Condensed';
+  margin: 3px 0 10px;
+}
+#driveBoard #driveClose {
+  width: 40px;
+  height: 40px;
+  text-align: center;
+  border-radius: 50%;
+  background: #101628a6;
+}
+#driveRoutes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+#driveRoutes button {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  margin: 0;
+  gap: 5px;
+  border-top: 3px solid var(--accent);
+  background:
+    linear-gradient(120deg, #152338 42%, transparent),
+    repeating-linear-gradient(115deg, #162539 0 15px, #192940 15px 20px);
+  border-radius: 5px 5px 10px 10px;
+  padding: 14px;
+}
+#driveRoutes small,
+#driveRoutes em {
+  color: var(--accent);
+}
+#driveRoutes b {
+  font: italic 700 28px/1 'Barlow Condensed';
+  text-transform: uppercase;
+}
+#driveRoutes span {
+  font-size: 13px;
+  line-height: 1.25;
+  color: #d6e3f5;
+  flex: 1;
+}
+#driveRoutes em {
+  font-size: 13px;
+  margin-top: 5px;
+}
+#driveRoutes button:active,
+.driveActions button:active {
+  filter: brightness(1.4);
+}
+#driveBoard p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+#driveBoard #drivePaint,
+#drivePrize {
+  color: #ffd675;
+}
+#driveRank {
+  font: italic 800 17px Barlow;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #7dfaff;
+}
+#driveFinal {
+  font: italic 700 clamp(42px, 9vh, 76px) / 1 'Barlow Condensed';
+}
+.driveActions {
+  margin-top: 14px;
+}
+.driveActions button {
+  text-align: center;
+  font-weight: 800;
+}
+#driveAgain {
+  background: #ffc059;
+  color: #141b2c;
+}
+#hud.racing :is(#mission, #skill, #trick, #quickFix, #fly, #fold) {
+  display: none !important;
+}
+#hud.racing #notice {
+  top: 41%;
+  font-size: 12px;
+}
+#driveHud {
+  width: clamp(182px, 27vw, 292px);
+  text-align: center;
+  background: linear-gradient(100deg, #050f22da, #0b2038df);
+  border-radius: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+#driveHud > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 10px;
+  font: italic 700 23px 'Barlow Condensed';
+}
+#driveTime {
+  color: #87faff;
+  font-size: 19px;
+}
+#driveTime.low {
+  color: #ff635b;
+}
+#driveChain,
+#driveHit {
+  color: #ffcc64;
+}
+.driveTrack {
+  height: 3px;
+  background: #0d3449;
+}
+#driveFill {
+  height: 100%;
+  background: #48fff3;
+  transform-origin: left;
+}
+#driveHud.charged #driveFill {
+  background: #ffb640;
+}
+#driveNext {
+  display: block;
+  padding: 3px;
+  white-space: pre;
+  font-size: 12px;
+}
+#driveHit {
+  position: absolute;
+  top: 104%;
+  left: 0;
+  width: 100%;
+  font: italic 700 18px 'Barlow Condensed';
+  text-shadow:
+    0 1px 4px #000,
+    0 1px 9px #000;
+  text-transform: uppercase;
+}
+@media (max-height: 500px) {
+  #driveCard,
+  #driveHud {
+    top: calc(var(--bar) + 46px);
+  }
+  #driveBoard p {
+    font-size: 12px;
+    margin-top: 7px;
+  }
+  #driveRoutes button {
+    padding: 9px;
+  }
+  #driveRoutes b {
+    font-size: 24px;
+  }
+  #driveRoutes span {
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait) {
+  #driveCard,
+  #driveHud {
+    top: calc(var(--bar) + 128px);
+  }
+  #driveRoutes {
+    grid-template-columns: 1fr;
+  }
+  #driveRoutes button {
+    padding: 11px;
+  }
+  #driveRoutes b {
+    font-size: 24px;
+  }
+}
+#hud.racing.airborne #alt {
+  display: none;
+}
+#driveBoard #driveTitle {
+  text-transform: uppercase;
+}
+#hud.racing #driveHud {
+  font-variant-numeric: tabular-nums;
+}

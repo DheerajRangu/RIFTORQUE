@@ -1,0 +1,163 @@
+#atlas #mixedPorts:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  max-height: 39vh;
+  overflow: auto;
+  padding-right: 2px;
+  scrollbar-width: thin;
+}
+#atlas #mixedPorts button {
+  position: relative;
+  min-height: 36px;
+  margin: 0;
+  font: 600 12px Barlow;
+  text-align: left;
+  border-left: 3px solid var(--zone);
+  padding: 6px 3px 6px 6px;
+  border-radius: 4px;
+}
+#atlas #mixedPorts button.done {
+  color: #92f4d4;
+}
+#atlas .mapMode button {
+  line-height: 1.15;
+  font-size: 12px;
+  min-height: 34px;
+}
+#atlas #routing {
+  display: flex;
+  gap: 4px;
+  margin: 5px 0;
+}
+#atlas #routing button {
+  font: 600 13px Barlow;
+  min-height: 33px;
+  padding: 5px 8px;
+  margin: 0;
+}
+#atlas #routing [aria-pressed='true'] {
+  background: #8cebd9;
+  color: #14263a;
+}
+#atlas #routing #cancelNav {
+  color: #ffca81;
+}
+#atlas #routing [hidden] {
+  display: none;
+}
+#atlas .mapActions {
+  display: flex;
+  gap: 4px;
+}
+#atlas .mapActions button {
+  padding: 8px 6px;
+  margin: 0;
+}
+#hud #cityNav {
+  position: absolute;
+  top: calc(var(--bar) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  border-radius: 7px;
+  background: #081e29eb;
+  padding: 7px 12px;
+  color: white;
+  font: 600 13px Barlow;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#hud #cityNav b {
+  font: italic 800 15px Barlow;
+  color: #83ffe4;
+  margin-right: 9px;
+}
+#hud.airborne #cityNav {
+  top: calc(var(--bar) + 95px);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #atlas[open] {
+    grid-template-columns: 41% 1fr;
+    align-items: center;
+    max-height: 96vh;
+    padding: 10px 13px;
+  }
+  #atlas h1,
+  #atlas small {
+    display: none;
+  }
+  #atlas .mapMode,
+  #atlas #routing {
+    margin: 4px 0;
+  }
+  #atlas #mixedPorts:not([hidden]) {
+    max-height: calc(93vh - 159px);
+  }
+  #atlas #metroPorts,
+  #atlas #ports {
+    max-height: calc(93vh - 159px);
+    overflow-y: auto;
+  }
+  #atlas p {
+    line-height: 1.12;
+    font-size: 11px;
+    margin: 4px 0 0;
+  }
+  #atlas .mapMode button {
+    padding: 4px 2px;
+  }
+  #hud #cityNav {
+    top: calc(var(--bar) + 57px);
+    font-size: 11px;
+  }
+}
+@media (orientation: portrait) {
+  #atlas[open] {
+    flex-direction: column;
+  }
+  #atlas #metroPorts,
+  #atlas #ports,
+  #atlas #mixedPorts:not([hidden]) {
+    max-height: 28vh;
+    overflow: auto;
+  }
+  #atlas h1 {
+    display: none;
+  }
+  #hud #cityNav {
+    top: 30%;
+  }
+}
+#atlas #routing #cruise {
+  background: #ffd18b;
+  color: #24160c;
+}
+#hud.navigating #notice {
+  top: max(27%, calc(var(--bar) + 102px));
+}
+#hud.navigating.airborne #notice {
+  top: max(33%, calc(var(--bar) + 138px));
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #atlas #routing button {
+    font-size: 12px;
+    padding-inline: 3px;
+    flex: 1;
+    white-space: nowrap;
+  }
+}
+@media (orientation: portrait) {
+  #hud.navigating #notice {
+    top: 38%;
+  }
+}
+#hud.navigating #stageInfo {
+  display: none;
+}
+#atlas #routing {
+  flex-wrap: wrap;
+}
+#atlas #routing button {
+  min-width: 0;
+}

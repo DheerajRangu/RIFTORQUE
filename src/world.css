@@ -1,0 +1,604 @@
+#worlds,
+#worlds * {
+  touch-action: pan-y;
+}
+#worlds {
+  --accent: #9ce8d1;
+  width: min(800px, 96vw);
+  max-width: 96vw;
+  max-height: 95dvh;
+  padding: clamp(12px, 2.1vw, 24px);
+  overflow: auto;
+  border: 1px solid #b6f1e737;
+  border-radius: 16px;
+  color: #eff8f5;
+  background: linear-gradient(120deg, #132b33fa, #0b151efc);
+  box-shadow: 0 22px 80px #0008;
+  font:
+    600 14px Barlow,
+    sans-serif;
+}
+#worlds :is(header, footer) {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 12px;
+  transform: none;
+  text-align: left;
+  padding: 0;
+  background: none;
+  color: inherit;
+  letter-spacing: normal;
+  font: inherit;
+}
+#worlds header b {
+  margin-left: auto;
+  color: #ffcf79;
+  white-space: nowrap;
+}
+#worlds h2 {
+  font: italic 800 clamp(22px, 4vw, 34px) / 1 Barlow;
+  margin: 3px 0 0;
+  letter-spacing: -0.035em;
+}
+#worlds small {
+  font: 600 11px Barlow;
+  letter-spacing: 0.1em;
+  color: var(--accent);
+}
+#worlds button {
+  position: relative;
+  background: #223740;
+  border: 1px solid #f3ffff12;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 8px;
+  min-height: 40px;
+}
+#worlds button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+#worlds button:disabled {
+  cursor: default;
+  filter: saturate(0.3);
+  opacity: 0.67;
+}
+#worlds #worldBack {
+  padding: 0;
+  width: 40px;
+  flex: none;
+  text-align: center;
+  font-size: 25px;
+}
+#worlds nav,
+.modGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 16px 0;
+  gap: 10px;
+}
+#worlds nav button {
+  height: clamp(86px, 21vh, 146px);
+  padding: 0;
+  border: 2px solid transparent;
+  overflow: hidden;
+}
+#worlds nav [aria-pressed='true'] {
+  border-color: var(--ink);
+}
+#worlds nav svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#worlds nav div {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 34px 10px 9px;
+  background: linear-gradient(transparent, #0c1826c9 38%, #08101cee);
+}
+#worlds nav small {
+  color: var(--ink);
+  letter-spacing: 0.02em;
+}
+#worlds nav b {
+  display: block;
+  font-size: clamp(15px, 2.5vw, 21px);
+  font-style: italic;
+}
+#worlds section {
+  display: grid;
+  grid-template-columns: 1fr 1.55fr;
+  gap: 20px;
+}
+#worlds section > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  justify-content: space-between;
+}
+#worlds p {
+  margin: 0;
+  color: #d7e5e7;
+}
+#worlds .go,
+#menu #worldMenu {
+  background: var(--accent, #9ce8d1);
+  color: #112226;
+  font-weight: 800;
+  text-align: center;
+}
+#worlds :is(.job, .modGrid button) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px;
+}
+#worlds :is(.job, .modGrid) span {
+  grid-column: 1/-1;
+  color: #c4d8df;
+  font-size: 13px;
+  line-height: 1.28;
+}
+#worlds strong {
+  color: #ffcf79;
+  grid-column: 2;
+  grid-row: 1;
+}
+#worlds footer {
+  margin: 14px 0 0;
+  border-top: 1px solid #d7ffff20;
+  padding-top: 12px;
+}
+#worlds footer button {
+  width: auto;
+}
+#worlds footer span {
+  font-size: 13px;
+  color: var(--accent);
+  text-align: right;
+}
+#worlds .caution {
+  display: block;
+  color: #acc0c4;
+  letter-spacing: 0;
+  margin-top: 8px;
+}
+.leagueResult {
+  padding: 5vh 0;
+  display: grid;
+  gap: 10px;
+  text-align: center;
+}
+#hud #worldCard {
+  position: absolute;
+  left: var(--side);
+  top: calc(var(--bar) + 126px);
+  background: #9ce8d1;
+  color: #10292d;
+  border-radius: 6px;
+  padding: 8px;
+  width: 109px;
+  font: italic 800 12px Barlow;
+  box-shadow: 0 4px 18px #0a101e77;
+}
+#hud #driveCard {
+  left: calc(var(--side) + 116px);
+}
+#stageInfo,
+#compass {
+  position: absolute;
+  top: calc(var(--bar) + 53px);
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: #09161ed9;
+  text-align: center;
+  white-space: pre-line;
+  padding: 6px 10px;
+  line-height: 1.35;
+  font-size: 13px;
+  color: #bcffe9;
+  font-variant-numeric: tabular-nums;
+}
+#stageInfo::first-line {
+  color: white;
+  font-weight: 800;
+}
+#compass {
+  left: calc(50% - 154px);
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  padding: 4px;
+  color: #ffca72;
+  font-size: 18px;
+}
+.onTour #hud :is(#mission, #quickFix, #trick, #driveCard, #worldCard),
+.away #hud #mission {
+  display: none !important;
+}
+@media (max-height: 480px) {
+  #worlds {
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+  #worlds nav,
+  .modGrid {
+    margin: 8px 0;
+  }
+  #worlds nav button {
+    height: 76px;
+  }
+  #worlds button {
+    padding: 7px 10px;
+    min-height: 36px;
+  }
+  #worlds footer {
+    margin-top: 8px;
+    padding-top: 7px;
+  }
+  #worlds .caution {
+    margin-top: 4px;
+  }
+  #worlds h2 {
+    font-size: 24px;
+  }
+  #stageInfo,
+  #compass {
+    top: calc(var(--bar) + 42px);
+  }
+}
+@media (max-height: 380px) and (orientation: landscape) {
+  #hud #worldCard {
+    top: calc(var(--bar) + 106px);
+    padding: 7px;
+  }
+  #worlds nav button {
+    height: 62px;
+  }
+  #worlds nav div {
+    padding-bottom: 4px;
+  }
+  #worlds section {
+    gap: 12px;
+  }
+  #worlds :is(.job, .modGrid) span {
+    font-size: 12px;
+  }
+}
+@media (max-height: 339px) and (orientation: landscape) {
+  #hud #worldCard {
+    top: calc(var(--bar) + 54px);
+    left: calc(var(--side) + 115px);
+  }
+  #hud #driveCard {
+    left: calc(var(--side) + 230px);
+  }
+}
+@media (max-width: 590px) {
+  #worlds section {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  #worlds nav {
+    gap: 4px;
+  }
+  #worlds nav div {
+    padding: 28px 4px 8px;
+  }
+  #worlds nav small {
+    font-size: 10px;
+  }
+  .modGrid {
+    grid-template-columns: 1fr;
+  }
+  #stageInfo,
+  #compass {
+    top: calc(var(--bar) + 114px);
+  }
+}
+
+#dataNotice,
+#dataNotice * {
+  touch-action: pan-y;
+}
+#dataNotice {
+  width: min(90vw, 540px);
+  overflow: auto;
+  font-size: 15px;
+}
+#dataNotice h2 {
+  margin: 0;
+}
+#dataClose {
+  background: #9ce8d1;
+  color: #13262b;
+  margin-top: 20px;
+  text-align: center;
+}
+#worlds .modGrid b,
+#worlds .job b {
+  font: italic 800 17px/1.1 Barlow;
+  text-transform: none;
+}
+#worlds header b {
+  font-size: 20px;
+}
+#worlds nav svg {
+  object-fit: cover;
+}
+@media (max-width: 710px) {
+  #worlds .modGrid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 490px) {
+  #worlds .modGrid {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-height: 480px) {
+  #stageInfo,
+  #compass {
+    top: calc(var(--bar) + 55px);
+  }
+}
+@media (max-width: 690px) and (orientation: landscape) {
+  #compass {
+    left: calc(50% - 132px);
+  }
+  #stageInfo {
+    font-size: 12px;
+  }
+}
+#worlds .regions {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-top: 12px;
+}
+#worlds .regions button {
+  min-height: 37px;
+  text-align: center;
+  border-radius: 5px;
+  font-size: 14px;
+  padding: 5px;
+  background: #10212c;
+  color: #c4d7dd;
+}
+#worlds .regions small {
+  margin-left: 6px;
+  color: inherit;
+  opacity: 0.75;
+  letter-spacing: 0;
+}
+#worlds .regions [aria-pressed='true'] {
+  background: var(--accent);
+  color: #0c222c;
+}
+#worlds nav svg {
+  transform: translateY(5%);
+}
+#worlds nav div {
+  background: linear-gradient(transparent, #0a1721ad 36%, #091622f5);
+}
+#worlds nav button {
+  background: #14252c;
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  #worlds .regions {
+    margin-top: 5px;
+  }
+  #worlds .regions button {
+    min-height: 32px;
+  }
+  #worlds nav {
+    margin: 6px 0;
+  }
+  #worlds nav button {
+    height: 70px;
+  }
+  #worlds .job b {
+    font-size: 15px;
+  }
+  #worlds nav div {
+    padding-top: 20px;
+  }
+  #worlds .caution {
+    font-size: 10px;
+    margin-top: 3px;
+  }
+  #worlds footer {
+    border: none;
+    padding: 0;
+  }
+}
+@media (max-width: 590px) {
+  #worlds .regions small {
+    display: block;
+    margin: 0;
+  }
+  #worlds .regions button {
+    font-size: 12px;
+  }
+}
+
+#worlds .trialName,
+#worlds .ringCount {
+  display: block;
+  color: #ffdc83;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.away #hud.airborne #stageInfo {
+  top: calc(var(--bar) + 88px);
+  font-size: 12px;
+}
+#worlds nav svg {
+  transform: none;
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  #worlds section p {
+    line-height: 1.25;
+  }
+  #worlds section > div {
+    gap: 5px;
+  }
+  #worlds .regions {
+    margin-top: 3px;
+  }
+}
+#worlds #basinRun {
+  color: #ffd8a9;
+  background: linear-gradient(110deg, #613523, #382520);
+  border: 1px solid #db8c51;
+  font-weight: 800;
+}
+#worlds #vaultRun {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: linear-gradient(115deg, #123d48, #2e2241);
+  border: 1px solid #70e7e4;
+  color: #b0fff3;
+  font: italic 800 17px Barlow;
+  gap: 5px;
+}
+#vaultRun span {
+  font: 700 13px Barlow;
+  color: #ffd890;
+}
+.vaultBrief {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0;
+}
+.vaultPaths {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.vaultPaths > div {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  background: #0c1e28;
+  border-radius: 8px;
+  border-left: 3px solid currentColor;
+  color: #5bffc6;
+}
+.vaultPaths > div + div {
+  color: #ff8fb6;
+}
+.vaultPaths b {
+  font: italic 800 20px Barlow;
+}
+#worlds .vaultPaths small {
+  color: #aabcc4;
+}
+#hud #pulse::after {
+  content: '';
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  width: var(--driftCharge, 0%);
+  height: 3px;
+  background: #69fff9;
+  border-radius: 2px;
+}
+#hud #pulse.armed {
+  background: #76fff0;
+  color: #12222b;
+  border-color: white;
+  box-shadow: 0 0 14px #55ffe382;
+}
+.away #hud.airborne #compass {
+  top: calc(var(--bar) + 88px);
+}
+@media (max-height: 440px) {
+  .vaultBrief {
+    gap: 6px;
+    margin: 8px 0;
+  }
+  .vaultPaths > div {
+    padding: 8px;
+  }
+  .vaultPaths b {
+    font-size: 16px;
+  }
+}
+.basinChoices {
+  display: flex;
+  gap: 5px;
+}
+#worlds .basinChoices button {
+  flex: 1;
+  padding: 5px;
+  font-weight: 800;
+  font-size: 14px;
+}
+#worlds #exploreBasin {
+  color: #ffdcad;
+  background: #553424;
+  border-color: #ecaf6e;
+}
+.basinAtlas {
+  display: grid;
+  grid-template-columns: 38% 1fr;
+  gap: 14px;
+  margin: 12px 0;
+}
+.basinAtlas svg {
+  background: radial-gradient(#533826, #211e21);
+  border-radius: 9px;
+  width: 100%;
+  height: 100%;
+  max-height: min(58vh, 330px);
+}
+.basinAtlas > div {
+  display: grid;
+  gap: 6px;
+}
+#worlds .basinStop {
+  background: #ffffff08;
+  border-left: 2px solid #ffba77;
+  border-radius: 3px;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 7px 12px;
+}
+#worlds .basinAtlas strong {
+  grid-column: 1;
+  grid-row: 1;
+  color: #ffd49e;
+  font-size: 17px;
+}
+#worlds .basinAtlas span {
+  grid-column: 1;
+  grid-row: 2;
+  font-size: 13px;
+  color: #e2edee;
+}
+@media (max-width: 540px) {
+  .basinAtlas {
+    grid-template-columns: 1fr;
+  }
+  .basinAtlas svg {
+    height: 160px;
+  }
+}
+#worlds .weather-panel{clear:both;margin:10px 0;background:#07131ecc;border:1px solid #ffffff26;border-radius:10px;padding:0 10px}
+#worlds .weather-panel summary{cursor:pointer;color:var(--accent);padding:14px 3px}
+#worlds .weather-panel section,#worlds .weather-panel .decision{display:flex;overflow:auto;gap:6px;padding:5px 0;touch-action:pan-x pan-y}
+#worlds .weather-panel button{width:auto;min-height:44px;white-space:nowrap;flex:none;touch-action:pan-x pan-y;padding:8px 14px}
+#worlds .weather-panel [aria-pressed=true],#worlds .decision button:last-child{background:var(--accent);color:#08171f}
+#worlds .tuning{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px}
+#worlds .tuning label{display:grid;gap:3px}
+#worlds .tuning input,#worlds .tuning select{width:100%;height:32px;accent-color:var(--accent)}
+#worlds .skySample{position:relative;overflow:hidden;padding:15px;color:white;text-shadow:0 1px 4px #000}
+#worlds .skySample:after{content:'';position:absolute;inset:-25px;background:repeating-linear-gradient(108deg,transparent 0 12px,#cef3ff66 13px,transparent 14px 29px);opacity:var(--rain);animation:precip .45s linear infinite}
+@keyframes precip{to{transform:translate(-30px,0)}}

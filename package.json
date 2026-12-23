@@ -1,0 +1,21 @@
+{
+  "name": "neon-velocity",
+  "private": true,
+  "version": "1.42.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build --base ./",
+    "preview": "vite preview",
+    "bundle": "npm run build && node bundle.mjs"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  }
+}

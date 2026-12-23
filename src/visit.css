@@ -1,0 +1,144 @@
+#hud #enterVenue {
+  position: absolute;
+  left: 50%;
+  bottom: 15%;
+  transform: translateX(-50%);
+  background: #ffbf79;
+  color: #14232b;
+  font:
+    800 italic 15px Barlow,
+    sans-serif;
+  padding: 12px 17px;
+  border: 1px solid #ffdfb3;
+  border-radius: 9px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+#visit:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: block;
+  touch-action: none;
+  background: linear-gradient(180deg, #0618209c, transparent 24%, transparent 68%, #08111d8a);
+}
+#visit [hidden],
+#hud #enterVenue[hidden],
+#visit.riding #walkStick,
+#visit.riding #walkHint {
+  display: none;
+}
+#visit button {
+  pointer-events: auto;
+  font: 800 italic 15px Barlow;
+  min-height: 46px;
+  border-radius: 8px;
+  background: #0b1925e6;
+  color: white;
+  border: 1px solid #fff6;
+  padding: 11px 17px;
+  position: absolute;
+}
+#returnCar {
+  top: 4%;
+  right: 3%;
+}
+#visit #service {
+  right: 4%;
+  bottom: 10%;
+  background: #ffbf79;
+  color: #14232b;
+}
+#visitTitle {
+  position: absolute;
+  top: 4%;
+  left: 3%;
+  border-left: 3px solid #ffbf79;
+  padding-left: 12px;
+  text-shadow: 0 2px 5px #000;
+  pointer-events: none;
+}
+#visitTitle span {
+  display: block;
+  font: italic 700 clamp(20px, 3.9vh, 29px) 'Barlow Condensed';
+}
+#visitTitle small {
+  font-size: 11px;
+  letter-spacing: 0.095em;
+  text-transform: uppercase;
+  color: #acefe8;
+}
+#visitStatus,
+#walkHint {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+#visitStatus {
+  bottom: 11%;
+  font: 600 15px Barlow;
+  padding: 8px 12px;
+  background: #09161ce3;
+  border-radius: 6px;
+}
+#walkHint {
+  bottom: 4%;
+  font-size: 13px;
+  color: #e8ebed;
+  text-shadow: 0 1px 5px black;
+}
+#walkStick {
+  position: absolute;
+  bottom: 7%;
+  left: 5%;
+  width: clamp(86px, 26vh, 140px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #10202d99;
+  box-shadow: inset 0 0 0 2px #fff6;
+  display: grid;
+  place-items: center;
+}
+#walkStick i {
+  display: block;
+  width: 38%;
+  height: 38%;
+  border-radius: 50%;
+  background: #f9f8edb0;
+  pointer-events: none;
+}
+@media (any-pointer: coarse) {
+  #walkHint .keyboard {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  #visitStatus {
+    bottom: 28%;
+    font-size: 13px;
+  }
+  #hud #enterVenue {
+    font-size: 12px;
+    padding: 10px 8px;
+    bottom: 23%;
+  }
+  #visitTitle small {
+    font-size: 9px;
+  }
+}
+@media (orientation: portrait) {
+  #visitTitle {
+    top: 9%;
+  }
+  #visit #returnCar {
+    top: 2%;
+  }
+  #hud #enterVenue {
+    bottom: 32%;
+  }
+}
+#atlas #metroPorts button.visited {
+  box-shadow: inset -4px 0 #74f2c7;
+}

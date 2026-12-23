@@ -1,0 +1,43 @@
+#outbreakPit {
+  background: #0e1a23;
+  border: 1px solid #8adcc6;
+  color: white;
+  width: min(540px, 94vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: 18px;
+  touch-action: pan-y;
+}
+#outbreakPit h2 {
+  margin: 0;
+  font: italic 900 26px Barlow;
+  text-transform: uppercase;
+}
+#outbreakPit p {
+  font: 600 15px Barlow;
+  margin: 9px 0;
+}
+#outbreakPit button {
+  width: 100%;
+  min-height: 44px;
+  margin-top: 6px;
+  border-radius: 6px;
+  padding: 8px;
+  font: 700 15px Barlow;
+}
+#outbreakPit #warden,
+#menu #outbreakMode {
+  background: #89efd3;
+  color: #102028;
+}
+#outbreakPit #valkyrie {
+  background: #ffc36c;
+  color: #21190b;
+}
+#hud.outbreak #pulse.armed {
+  background: #ad362b;
+  color: white;
+}
+#hud.outbreak :is(#weather, #enterVenue, #skill, #quickFix, #combat) {
+  display: none !important;
+}

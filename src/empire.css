@@ -1,0 +1,248 @@
+#menu #empireMenu {
+  background: linear-gradient(112deg, #492477, #913364);
+  color: #ffe9fd;
+  font-weight: 900;
+  font-style: italic;
+}
+#empire {
+  --crew: #ff9966;
+  width: min(820px, 96vw);
+  max-height: 95dvh;
+  overflow: auto;
+  background: radial-gradient(
+    ellipse at top left,
+    color-mix(in srgb, var(--crew) 14%, #0b1221),
+    #090f19 78%
+  );
+  color: #f9fafc;
+  border: 1px solid #617383;
+  border-top: 3px solid var(--crew);
+  border-radius: 13px;
+  padding: clamp(10px, 2vw, 20px);
+  font:
+    600 15px Barlow,
+    sans-serif;
+}
+#empire,
+#empire * {
+  touch-action: pan-y;
+  box-sizing: border-box;
+}
+#empire::backdrop {
+  background: #020817b8;
+}
+#empire .crewHead,
+#empire nav,
+#empire .crewFoot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#empire .crewHead > div,
+#empire nav button,
+#empire .crewFoot span {
+  flex: 1;
+}
+#empire h2,
+#empire h3 {
+  font: italic 900 30px/1 Barlow;
+  margin: 2px 0;
+}
+#empire h3 span {
+  color: #889aae;
+  font-size: 0.65em;
+}
+#empire small,
+#empire strong,
+#empire .crewFoot span,
+#crewReport {
+  color: var(--crew);
+}
+#empire small {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+}
+#empire button {
+  margin: 0;
+  padding: 10px 12px;
+  background: #1c2a3b;
+  color: white;
+  font: 700 15px Barlow;
+  text-align: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+}
+#empire button:disabled {
+  opacity: 0.55;
+}
+#empire button[aria-pressed='true'] {
+  border-color: var(--crew);
+  color: var(--crew);
+  background: #101623;
+}
+#empire nav {
+  margin: 12px 0;
+}
+#empire nav button {
+  font-style: italic;
+  padding: 10px 2px;
+}
+#empire .crewBody {
+  display: grid;
+  grid-template-columns: 1fr 1.22fr;
+  gap: 15px;
+}
+#empire section {
+  display: grid;
+  gap: 5px;
+}
+#empire section button {
+  position: relative;
+  text-align: left;
+  padding: 8px 12px;
+}
+#empire section span {
+  display: block;
+  opacity: 0.75;
+  font-size: 0.78em;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+#empire section b {
+  position: absolute;
+  right: 12px;
+  top: 25%;
+}
+#empire article {
+  padding: 12px 14px;
+  background: #050b14aa;
+  border-radius: 8px;
+}
+#empire article button {
+  width: 100%;
+  margin: 3px auto;
+}
+#empire #crewRace,
+#empire #crewBay,
+#empire #crewEquip,
+#empire #buyCrewMap {
+  color: #08131d;
+  background: var(--crew);
+}
+#empire p {
+  margin: 6px 0;
+  font-size: 14px;
+  line-height: 1.23;
+  color: #ccdae9;
+}
+#empire .crewFoot {
+  padding-top: 10px;
+}
+#crewReport {
+  padding: 6px 0 10px;
+  font-weight: 800;
+}
+@media (max-height: 460px) {
+  #empire {
+    padding: 9px 13px;
+  }
+  #empire nav {
+    margin: 6px 0;
+  }
+  #empire button,
+  #empire nav button {
+    padding: 7px;
+    font-size: 14px;
+  }
+  #empire section button {
+    padding: 5px 10px;
+  }
+  #empire h2,
+  #empire h3 {
+    font-size: 22px;
+  }
+  #empire p {
+    font-size: 12px;
+    margin: 4px 0;
+  }
+  #empire article {
+    padding: 6px 9px;
+  }
+  #empire .crewFoot {
+    padding-top: 5px;
+    font-size: 13px;
+  }
+  #crewReport {
+    padding: 3px 0 7px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 540px) {
+  #empire .crewBody {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #empire nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #empire h2 {
+    font-size: 21px;
+  }
+  #empire .crewFoot {
+    flex-wrap: wrap;
+  }
+  #empire small {
+    font-size: 10px;
+  }
+  #empire .crewFoot span {
+    flex-basis: 100%;
+  }
+}
+#empire .crewHead button,
+#empire .crewFoot button {
+  width: auto;
+  flex: none;
+  min-width: 42px;
+}
+#empire .crewHead strong {
+  white-space: nowrap;
+}
+#empire .crewHead #crewBack {
+  font-size: 22px;
+  line-height: 1;
+}
+#empire section b {
+  font: 800 20px Barlow;
+  color: var(--crew);
+}
+#empire .crewFoot span {
+  min-width: 120px;
+}
+#empire .crewHead small {
+  display: block;
+}
+#empire .crewHead h2 {
+  letter-spacing: -0.025em;
+}
+#empire .crewHead {
+  padding-bottom: 2px;
+}
+#hud #stageInfo[data-duel='draft'] {
+  box-shadow: inset 0 -3px #62e5ff;
+}
+#hud #stageInfo[data-duel='ready'] {
+  background: #41270ae8;
+  color: #ffd674;
+  box-shadow: inset 0 -3px #ffc040;
+}
+#hud #stageInfo[data-duel='boost'] {
+  background: #073339ef;
+  color: #88ffdb;
+  box-shadow: inset 0 -3px #68ffbf;
+}
+#hud #stageInfo[data-duel='hit'] {
+  background: #591a21e8;
+  color: #ffc1bf;
+}

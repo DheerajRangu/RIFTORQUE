@@ -1,0 +1,86 @@
+#menu #mirage {
+  color: #101423;
+  background: linear-gradient(110deg, #ffc762, #ff9865);
+  font-weight: 800;
+}
+#menu [hidden],
+#menu button[hidden] {
+  display: none;
+}
+#sponsor {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #123443;
+  border-radius: 10px;
+  padding: 5px;
+  font-size: 14px;
+}
+#menu #watchReward {
+  color: #77ffeb;
+  border-color: #46cfc7;
+  flex-shrink: 0;
+}
+#trick:not(:empty) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) skew(-8deg);
+  top: 21%;
+  border-left: 4px solid #ffb146;
+  padding: 6px 14px;
+  background: linear-gradient(90deg, #08142de6, #0b153dc9);
+  color: #fff;
+  font:
+    italic 800 clamp(13px, 1.45vw, 22px) 'Barlow Condensed',
+    Barlow,
+    sans-serif;
+  letter-spacing: 0.065em;
+  white-space: nowrap;
+  text-transform: uppercase;
+  box-shadow: 0 4px 23px #06192f55;
+}
+@media (orientation: portrait) {
+  #trick:not(:empty) {
+    top: 30%;
+    font-size: 13px;
+  }
+}
+#menu #manhunt {
+  background: linear-gradient(108deg, #44204a, #301934 46%, #132f59);
+  color: #fff;
+  border: 1px solid #ff517f;
+  box-shadow:
+    inset 4px 0 #ff3362,
+    inset -4px 0 #399bff;
+  font-weight: 800;
+}
+#wanted.pitWarning #pursuit {
+  background: #ffb453;
+  color: #1c1021;
+  text-shadow: none;
+  font-weight: 900;
+  letter-spacing: 0.07em;
+  text-align: center;
+}
+#hud::before,
+#hud::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: calc(4vh * var(--shot, 0));
+  background: #030612;
+  pointer-events: none;
+  z-index: -1;
+}
+#hud::before {
+  top: 0;
+}
+#hud::after {
+  bottom: 0;
+}
+#hud #mission,
+#hud #bank,
+#hud #map {
+  opacity: calc(1 - var(--shot, 0) * 0.82);
+}

@@ -1,0 +1,51 @@
+#menu #takeMenu,
+#takeHub #cashOut {
+  background: #83f5cf;
+  color: #0c2227;
+  font-weight: 900;
+}
+#takeHub #cashOut:disabled {
+  opacity: 0.65;
+}
+#takeHub .contracts button {
+  gap: 2px;
+  padding: 7px 10px;
+}
+#takeHub .contracts b {
+  font-size: 17px;
+}
+#takeHub .contracts em {
+  padding: 4px;
+}
+#takeHub .contracts button[data-owned='true'] {
+  background: #113436;
+}
+#takeHub .contracts button[data-owned='true'] em {
+  background: transparent;
+  color: #83f5cf;
+}
+#takeHub header {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#takeHub {
+  padding: 12px;
+}
+#takeHub footer {
+  margin-top: 6px;
+}
+#takeHub .contracts {
+  gap: 7px;
+}
+#takeHub .contracts button[data-owned='true'] em {
+  background: #256453;
+  color: white;
+}
+@media (max-height: 380px) {
+  #takeHub .contracts button {
+    padding: 4px 8px;
+  }
+  #takeHub p {
+    margin: 4px 0;
+  }
+}

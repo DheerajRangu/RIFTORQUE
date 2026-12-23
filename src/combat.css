@@ -1,0 +1,43 @@
+#combat:not([hidden]) {
+  position: absolute;
+  display: flex;
+  gap: 5px;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+}
+#combat button {
+  background: #071923ed;
+  color: #89ffef;
+  border: 1px solid #6efae7a6;
+  border-radius: 12px;
+  width: clamp(53px, 8vw, 82px);
+  height: 52px;
+  text-transform: uppercase;
+  font: 800 13px Barlow;
+  touch-action: none;
+}
+#combat small {
+  display: block;
+  font-size: 11px;
+  color: #fff;
+}
+#combat button[data-mode='wait'] {
+  color: #b9c2c8;
+  background: #121924c9;
+  border-color: #677788;
+}
+#combat button[data-mode='on'] {
+  background: #076f76;
+  color: white;
+}
+@media (max-width: 710px) {
+  #combat:not([hidden]) {
+    bottom: 102px;
+  }
+  #combat button {
+    height: 44px;
+    font-size: 11px;
+  }
+}

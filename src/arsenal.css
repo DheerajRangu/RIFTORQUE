@@ -1,0 +1,55 @@
+#bossHub #arsenal,
+#bossHub [aria-pressed='true'] {
+  background: #7de7d3;
+  color: #081424;
+  font-weight: 900;
+}
+#bossHub .gearTabs,
+#bossHub .styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0;
+}
+#bossHub .gearTabs button,
+#bossHub .styles button {
+  padding: 8px 10px;
+  background-color: #263747;
+  font-weight: 800;
+  border-radius: 6px;
+}
+#bossHub .styles span {
+  color: #aabfd2;
+  margin-right: 6px;
+}
+#bossHub .contracts.gearCards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+#bossHub .gearCards button {
+  grid-template-rows: auto auto 1fr auto;
+  padding: 9px;
+  font-size: 13px;
+}
+#bossHub .gearCards b {
+  font-size: 17px;
+}
+#bossHub button:disabled {
+  opacity: 0.64;
+  cursor: default;
+}
+#bossHub .gearCards button:disabled em {
+  background: #35495c;
+  color: white;
+}
+@media (max-width: 660px) {
+  #bossHub .contracts.gearCards {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+#bossHub .gearTabs button[aria-pressed='true'],
+#bossHub .styles button[aria-pressed='true'] {
+  background: #7de7d3;
+  color: #081424;
+}

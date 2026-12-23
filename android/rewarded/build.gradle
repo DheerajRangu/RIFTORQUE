@@ -1,0 +1,71 @@
+buildscript { repositories { google(); mavenCentral() }; dependencies { classpath "com.android.tools.build:gradle:8.13.1" } }
+apply plugin: "com.android.application"
+
+// Publisher configuration is private to the workspace, outside the project archive.
+def vault = file('../../../.neon-publisher')
+def settingsFile = new File(vault, 'ads.properties')
+def publisher = new Properties()
+if (settingsFile.isFile()) settingsFile.withInputStream { publisher.load(it) }
+def upload = new File(vault, 'upload.p12')
+def secret = new File(vault, 'upload.pass')
+def canSign = upload.isFile() && secret.isFile()
+def appId = providers.gradleProperty('NEON_ADMOB_APP').getOrElse(publisher.getProperty('NEON_ADMOB_APP', ''))
+def unitId = providers.gradleProperty('NEON_REWARDED_UNIT').getOrElse(publisher.getProperty('NEON_REWARDED_UNIT', ''))
+def valid = appId ==~ /ca-app-pub-[0-9]{16}~[0-9]{10}/ &&
+    unitId ==~ /ca-app-pub-[0-9]{16}\/[0-9]{10}/ &&
+    appId.take(27) == unitId.take(27) && !appId.contains('3940256099942544')
+android {
+    namespace 'games.neonvelocity.stormline'
+    compileSdk 36
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    defaultConfig {
+        applicationId 'games.neonvelocity.stormline'
+        minSdk 26
+        targetSdk 36
+        versionCode 64
+        versionName '1.42.0'
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        uploadKey {
+            if (canSign) {
+                storeFile upload
+                storePassword secret.text.trim()
+                keyAlias 'neonupload'
+                keyPassword secret.text.trim()
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.testads'
+            manifestPlaceholders = [admobApp:'ca-app-pub-3940256099942544~3347511713']
+            buildConfigField 'String','REWARD_UNIT','"ca-app-pub-3940256099942544/5224354917"'
+        }
+        release {
+            signingConfig signingConfigs.uploadKey
+            manifestPlaceholders = [admobApp:valid ? appId : 'invalid']
+            buildConfigField 'String','REWARD_UNIT',valid ? '"' + unitId + '"' : '""'
+        }
+    }
+    sourceSets.main {
+        res.srcDir '../res'
+        java.srcDir 'build/game/java'
+        assets.srcDir 'build/game/assets'
+    }
+}
+tasks.register('copyGame', Sync) {
+    from('../Game.java') { into 'java' }
+    from('../../NEON-VELOCITY.html') { into 'assets'; rename { 'index.html' } }
+    into layout.buildDirectory.dir('game')
+    doFirst { if (!file('../../NEON-VELOCITY.html').isFile()) throw new GradleException('Run npm run bundle first') }
+}
+preBuild.dependsOn copyGame
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    doFirst { if (!canSign) throw new GradleException('Missing private upload signing files. See PLAY-RELEASE.md') }
+    doFirst { if (!valid) throw new GradleException('Set NEON_ADMOB_APP and NEON_REWARDED_UNIT for your publisher account') }
+}
+dependencies {
+    implementation 'com.google.android.gms:play-services-ads:25.4.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+}

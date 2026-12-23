@@ -1,0 +1,242 @@
+#menu #chaosMode {
+  background: linear-gradient(115deg, #ff4826, #ffc556);
+  font-weight: 900;
+  font-style: italic;
+  color: #190d14;
+}
+#chaosBar {
+  position: absolute;
+  top: calc(var(--bar) + 54px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(34vw, 320px);
+  font:
+    700 clamp(11px, 1.65vw, 15px) / 1.15 'Barlow Condensed',
+    sans-serif;
+  text-align: center;
+  color: #f8faff;
+  background: #071221e8;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+  padding: 6px;
+  border-bottom: 3px solid #ff993d;
+  border-radius: 5px;
+  pointer-events: none;
+}
+#chaosBar strong {
+  display: block;
+  font: 900 italic 1.42em/1.1 Barlow;
+  color: #ffb35c;
+}
+#chaosBar.alert {
+  background: #8d142eee;
+  border-color: #ff4f4f;
+}
+#hud.survival :is(#mission, #quickFix, #cityNav, #driveCard, #worldCard, #trick) {
+  display: none !important;
+}
+#hud.survival #notice {
+  top: 37%;
+}
+#chaosEnd {
+  width: min(440px, 90vw);
+  padding: 22px;
+  background: linear-gradient(135deg, #1d283c, #080d19);
+  border: 1px solid #53637a;
+  border-top: 4px solid #ff974a;
+  color: white;
+}
+#chaosEnd small,
+#chaosPrize {
+  color: #ffba67;
+  font-weight: 800;
+}
+#chaosEnd h2 {
+  font: italic 900 33px Barlow;
+  margin: 8px 0;
+}
+#chaosEnd button {
+  margin: 0;
+  width: 48%;
+  padding: 12px 6px;
+  text-align: center;
+}
+#chaosEnd #chaosRetry {
+  background: #ffad49;
+  color: #1b1122;
+}
+#hud #airRoll {
+  position: absolute;
+  bottom: calc(var(--base) + var(--button) * 1.32);
+  left: calc(var(--side) + var(--button) * 2 + 2.7vw);
+  width: var(--button);
+  height: calc(var(--button) * 0.84);
+  font: 800 13px Barlow;
+  color: #a7b9c8;
+  background: #081727dd;
+  border: 1px solid #accee260;
+  border-radius: 12px;
+  touch-action: none;
+  padding: 0;
+}
+#hud #airRoll.ready {
+  color: #7effe4;
+  border-color: currentColor;
+}
+#hud #airRoll.ready.timed {
+  color: #091319;
+  background: #ffc055;
+  border-color: #ffe1ad;
+}
+#hud #airRoll[hidden] {
+  display: none;
+}
+@media (min-width: 651px) and (pointer: fine) {
+  #hud #airRoll {
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 108px;
+    height: 40px;
+  }
+  #hud #airRoll.ready:before {
+    content: 'SPACE · ';
+  }
+}
+#hud.survival.airborne #alt {
+  top: calc(var(--bar) + 94px);
+  right: var(--side);
+  left: auto;
+  transform: none;
+  gap: 6px;
+  padding: 3px 7px;
+  background: #071221dc;
+  border-radius: 5px;
+  font-size: 12px;
+}
+@media (max-width: 650px) {
+  #hud.survival.airborne #alt {
+    top: calc(var(--bar) + 135px);
+  }
+  #hud #airRoll {
+    left: calc(var(--side) + 2.5 * var(--button));
+  }
+}
+#menu #wantedMode {
+  background: linear-gradient(115deg, #962337, #da344c);
+  color: white;
+  font-weight: 900;
+  font-style: italic;
+}
+#hud.mostWanted #stars {
+  font-size: clamp(10px, 1.42vw, 16px);
+  letter-spacing: 0;
+}
+#hud.mostWanted #chaosBar {
+  border-color: #ff3955;
+}
+@media (orientation: landscape) {
+  #hud.mostWanted #chaosBar {
+    top: auto;
+    bottom: var(--base);
+    width: min(31vw, 320px);
+  }
+}
+#overtimeOffer {
+  background: #0a1623;
+  border: 1px solid #455574;
+  border-radius: 8px;
+  margin: 12px 0;
+  padding: 10px;
+  font-size: 14px;
+}
+#overtimeOffer strong {
+  color: #8cedff;
+  letter-spacing: 0.06em;
+}
+#overtimeOffer p {
+  margin: 6px 0 10px;
+}
+#chaosEnd #overtimeStart {
+  width: 100%;
+  color: white;
+  background: #a81d41;
+  font-weight: 800;
+}
+#chaosEnd:has(#overtimeOffer:not([hidden])) #chaosExit {
+  background: #55e5cc;
+  color: #092329;
+}
+@media (max-height: 440px) {
+  #chaosEnd {
+    padding: 12px 16px;
+    max-height: 95dvh;
+    overflow-y: auto;
+  }
+  #chaosEnd h2 {
+    font-size: 25px;
+    margin: 2px 0;
+  }
+  #chaosEnd p {
+    margin: 5px 0;
+  }
+  #overtimeOffer {
+    padding: 8px;
+    margin: 7px 0;
+  }
+}
+#chaosEnd .chaseActions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+#chaosEnd .chaseActions button {
+  flex: 1;
+}
+#menu #paradiseMode {
+  color: #231207;
+  background: linear-gradient(115deg, #ffb933, #ff723f);
+  font-weight: 900;
+}
+#hud.paradise :is(#quickFix, #mission, #driveCard, #worldCard, #cityNav) {
+  display: none !important;
+}
+#paradiseBar {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--base);
+  width: min(30vw, 310px);
+  background: #101421ed;
+  color: white;
+  border-bottom: 3px solid #ffad45;
+  border-radius: 7px;
+  padding: 6px;
+  font:
+    700 clamp(11px, 1.6vw, 15px) / 1.2 'Barlow Condensed',
+    sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+#paradiseScore {
+  display: block;
+  color: #ffb451;
+  font: italic 900 1.35em Barlow;
+}
+#paradiseBar.warning {
+  background: #8b1225ed;
+  border-color: #ff6969;
+}
+@media (orientation: portrait) {
+  #paradiseBar {
+    top: calc(var(--bar) + 72px);
+    bottom: auto;
+    width: 56vw;
+  }
+}
+#menu #apocalypseMode{background:#ff7256;color:#171921;font-weight:900}
+@media (orientation: landscape) and (pointer: coarse) {
+  #hud.paradise.airborne #paradiseBar {
+    width: min(23vw, 280px);
+  }
+}

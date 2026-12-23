@@ -1,0 +1,38 @@
+#menu #companyMenu,
+#takeHub .companyTabs button[aria-pressed='true'] {
+  background: #ffcb75;
+  color: #131c2d;
+  font-weight: 900;
+}
+#takeHub .companyTabs {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0;
+  flex-wrap: wrap;
+}
+#takeHub .companyTabs button {
+  padding: 8px 12px;
+  border-radius: 5px;
+  background: #263749;
+  font-weight: 800;
+}
+#takeHub button:disabled {
+  cursor: default;
+}
+#takeHub .companyTabs button:disabled,
+#takeHub [data-asset]:disabled {
+  opacity: 0.65;
+}
+#takeHub .contracts [data-asset] {
+  grid-template-rows: auto auto 1fr auto;
+  gap: 5px;
+}
+#takeHub .contracts [data-asset] em {
+  color: #0b1822;
+  background: var(--ink);
+}
+@media (min-width: 640px) {
+  #takeHub .contracts.wars {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}

@@ -1,0 +1,316 @@
+#menu #showCars {
+  color: #7afaff;
+  border: 1px solid #64f5fa75;
+  background: #143448;
+}
+#dealer {
+  width: min(910px, 96vw);
+  color: white;
+  background: linear-gradient(128deg, #102333, #070f1b 73%);
+  border: 1px solid #54728999;
+  padding: clamp(10px, 2vw, 23px);
+  max-height: 96dvh;
+  overflow: auto;
+}
+#dealer[open] {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 14px;
+}
+#dealer,
+#dealer * {
+  touch-action: pan-y;
+}
+#dealer button {
+  margin: 0;
+  text-align: center;
+}
+#dealer .dealerTop {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.dealerTop strong {
+  font: italic 800 20px Barlow;
+}
+.dealerTop i,
+#dealer #carType,
+#carPower {
+  color: var(--accent);
+}
+#funds {
+  margin-left: auto;
+  color: #f7c578;
+  font-weight: bold;
+}
+#dealer #exitGarage {
+  width: 38px;
+  height: 36px;
+  padding: 0;
+}
+.showFloor {
+  position: relative;
+  min-height: 210px;
+  border-radius: 10px;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    color-mix(in srgb, var(--accent) 20%, #162037),
+    #050b16 76%
+  );
+  overflow: hidden;
+}
+#turntable,
+#turntable canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none !important;
+  cursor: grab;
+}
+.showFloor small {
+  position: absolute;
+  bottom: 10px;
+  width: 100%;
+  text-align: center;
+  color: #c4dae9aa;
+  font-size: 10px;
+  letter-spacing: 2px;
+  pointer-events: none;
+}
+#spec {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  padding: 6px;
+}
+#spec h2 {
+  font: italic 700 clamp(32px, 4vw, 54px) / 1 'Barlow Condensed';
+  text-transform: uppercase;
+  margin: 3px 0 10px;
+}
+#carType,
+#carPower {
+  letter-spacing: 1.4px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+#ratings {
+  margin-bottom: 14px;
+}
+#ratings div {
+  display: flex;
+  color: #d4e4f2;
+  align-items: center;
+  justify-content: space-between;
+  line-height: 1.55;
+}
+#ratings meter {
+  width: 67%;
+  height: 11px;
+  background: transparent;
+}
+#ratings meter::-webkit-meter-bar {
+  border: 0;
+  background: #24374b;
+}
+#ratings meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+#spec p {
+  margin: 6px 0 12px;
+  min-height: 4.4em;
+  font-size: 13px;
+}
+#dealer #purchase {
+  background: var(--accent);
+  color: #041220;
+  font: italic 800 15px Barlow;
+}
+#dealer #purchase:disabled {
+  color: #d1e3f9;
+  background: #27384f;
+}
+#lineup {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+#lineup button {
+  background: #182638;
+  border-top: 2px solid var(--swatch);
+  font: italic 800 16px Barlow;
+  padding: 10px 3px;
+}
+#lineup button[aria-pressed='true'] {
+  background: var(--swatch);
+  color: #071225;
+}
+#lineup small {
+  display: block;
+  opacity: 0.84;
+  font: 600 11px Barlow;
+  margin-top: 3px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #dealer[open] {
+    gap: 6px;
+    padding: 8px;
+    grid-template-columns: 1.27fr 1fr;
+  }
+  #spec {
+    padding: 0 4px;
+  }
+  #spec h2 {
+    margin: 0 0 3px;
+    font-size: 29px;
+  }
+  #spec p {
+    margin: 3px 0 7px;
+    min-height: 3.6em;
+    line-height: 1.2;
+    font-size: 12px;
+  }
+  #ratings {
+    margin-bottom: 7px;
+  }
+  #ratings div {
+    font-size: 12px;
+    line-height: 1.23;
+  }
+  #lineup button {
+    padding: 6px;
+    font-size: 14px;
+  }
+  #dealer #exitGarage {
+    height: 32px;
+  }
+  .showFloor {
+    min-height: 170px;
+  }
+  #dealer #purchase {
+    padding: 9px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  #dealer[open] {
+    grid-template-columns: 1fr;
+    gap: 9px;
+  }
+  #lineup {
+    gap: 5px;
+  }
+  #lineup button {
+    font-size: 13px;
+  }
+  #lineup small {
+    font-size: 9px;
+  }
+  #spec p {
+    min-height: 3.4em;
+  }
+  .showFloor {
+    min-height: min(54vw, 245px);
+  }
+}
+#special {
+  position: absolute;
+  right: calc(var(--side) + min(23vh, 235px) + 80px);
+  bottom: 25vh;
+  border: 2px solid var(--kit);
+  background: #071025d9;
+  border-radius: 17px;
+  width: 70px;
+  height: 68px;
+  color: var(--kit);
+  font: italic 800 13px Barlow;
+  box-shadow: inset 0 0 16px #63eeff2b;
+}
+#special small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+}
+#special.online {
+  color: #071425;
+  background: var(--kit);
+}
+#special.recharge {
+  opacity: 0.7;
+}
+@media (any-pointer: coarse), (max-width: 650px) {
+  #special {
+    bottom: calc(var(--base) + var(--button) * 1.24);
+    right: calc(var(--side) + var(--button) * 3 + 4.05vw);
+    width: var(--button);
+    height: var(--button);
+    font-size: clamp(10px, 1.5vw, 14px);
+  }
+}
+@media (orientation: portrait) and (max-width: 650px) {
+  #special {
+    right: calc(var(--side) + 15vw);
+    bottom: calc(var(--base) + 16vw);
+    width: 13vw;
+    height: 13vw;
+    font-size: 10px;
+  }
+}
+#dealer .dealerTop strong {
+  color: #f4f8ff;
+}
+#dealer .dealerTop i {
+  background: none;
+  padding: 0;
+  transform: none;
+  margin: 0;
+}
+#lineup button small,
+#special small {
+  color: inherit;
+}
+#special small {
+  letter-spacing: 0.05em;
+}
+@media (orientation: landscape) and (any-pointer: coarse) {
+  #special {
+    right: calc(var(--side) + var(--button) * 2 + 2.7vw);
+    bottom: calc(var(--base) + var(--button) * 2.24 + 7px);
+    height: 44px;
+    width: var(--button);
+    border-radius: 12px;
+  }
+}
+#collections {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+}
+#dealer #collections button {
+  padding: 8px clamp(5px, 1.4vw, 16px);
+  font: 700 clamp(11px, 2.4vw, 15px) Barlow;
+  white-space: nowrap;
+  color: #d4dfed;
+  background: #172636;
+  border: 1px solid transparent;
+}
+#dealer #collections button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: #091525;
+}
+#lineup button[hidden] {
+  display: none;
+}
+@media (max-width: 600px) {
+  #dealer .dealerTop {
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  #funds {
+    font-size: 12px;
+  }
+}

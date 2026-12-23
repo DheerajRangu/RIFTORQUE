@@ -1,0 +1,78 @@
+#truckPit {
+  width: min(580px, 94vw);
+  background: #101927;
+  color: white;
+  padding: 18px;
+  border: 1px solid #edaa53;
+  max-height: 94dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#truckPit h2 {
+  margin: 0;
+  font: italic 900 26px Barlow;
+  text-transform: uppercase;
+}
+#truckPit p {
+  font: 600 15px Barlow;
+  margin: 9px 0;
+}
+#truckPit button {
+  min-height: 45px;
+  border-radius: 6px;
+  padding: 6px;
+  font: 700 15px Barlow;
+  touch-action: pan-y;
+}
+#truckPit button:disabled {
+  opacity: 0.58;
+}
+#truckPit div {
+  display: flex;
+  gap: 7px;
+}
+#truckPit div button {
+  flex: 1;
+}
+#truckPit .tracks button,
+#menu #mayhemMode {
+  background: #ffab3b;
+  color: #141725;
+}
+#truckPit #truckBack {
+  margin-top: 10px;
+  width: 100%;
+}
+#hud.mayhem
+  :is(
+    #fly,
+    #weather,
+    #special,
+    #fold,
+    #quickFix,
+    #stageInfo,
+    #tourButton svg,
+    #wanted,
+    #combat,
+    #alt,
+    #trick,
+    #skill,
+    #notice,
+    #compass,
+    #enterVenue,
+    #airRoll,
+    #rear,
+    #tow,
+    #driveHud,
+    #chaosBar,
+    #escape90
+  ) {
+  display: none !important;
+}
+#hud.mayhem :is(#map, #tourButton) {
+  pointer-events: none;
+}
+#hud.mayhem #pulse.armed {
+  background: #ff9f19;
+  color: black;
+}

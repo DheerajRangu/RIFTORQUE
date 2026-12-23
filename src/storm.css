@@ -1,0 +1,358 @@
+#storm {
+  --volt: #d4ff42;
+  --pad: max(3.4vw, env(safe-area-inset-left), env(safe-area-inset-right));
+  --top: max(4.5vh, env(safe-area-inset-top));
+  --foot: max(5vh, env(safe-area-inset-bottom));
+  --key: clamp(62px, 9vw, 100px);
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    linear-gradient(#01081294, transparent 23%, transparent 63%, #000a159e),
+    radial-gradient(ellipse, transparent 51%, #00132750);
+  text-shadow: 0 2px 6px #0008;
+  font-variant-numeric: tabular-nums;
+}
+#storm.rush {
+  box-shadow: inset 0 0 10vh #4addff55;
+}
+#storm svg {
+  width: 1.5em;
+  height: 1.5em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#storm > div {
+  position: absolute;
+}
+.title,
+.options,
+#course {
+  top: var(--top);
+}
+.title,
+.options,
+.steering,
+.pedals,
+#score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.title,
+#score,
+.steering {
+  left: var(--pad);
+}
+.title {
+  font: italic 800 clamp(21px, 2.4vw, 36px) / 1 Barlow;
+  letter-spacing: -0.045em;
+  gap: 0.26em;
+}
+#storm .title svg {
+  color: var(--volt);
+  stroke: none;
+  align-self: flex-start;
+}
+.title span {
+  display: block;
+  font: 600 0.414em Barlow;
+  letter-spacing: 0.24em;
+  margin: 5px 0 0 2px;
+  color: #e3edf1;
+}
+.options,
+.pedals {
+  right: var(--pad);
+}
+#storm > div button {
+  display: grid;
+  place-content: center;
+  place-items: center;
+  background: #00111e70;
+  backdrop-filter: blur(8px);
+  border: 1.5px solid #def6ff91;
+  border-radius: 50%;
+  width: var(--key);
+  height: var(--key);
+  font-size: calc(var(--key) * 0.36);
+  box-shadow:
+    inset 0 0 14px #c9efff19,
+    0 3px 7px #0002;
+}
+#storm .options button {
+  width: clamp(42px, 4vw, 54px);
+  height: clamp(42px, 4vw, 54px);
+  font-size: 15px;
+}
+#storm #stop svg {
+  stroke-width: 3.8;
+}
+#storm .steering svg {
+  stroke-width: 3;
+}
+#storm #surge {
+  background: var(--volt);
+  color: #12241e;
+  border-color: #efff9c;
+  width: calc(var(--key) * 1.19);
+  height: calc(var(--key) * 1.19);
+  box-shadow:
+    0 0 25px #ceff4030,
+    inset 0 -8px 14px #77982132;
+}
+#surge span {
+  font: italic 800 clamp(12px, 1.17vw, 18px) Barlow;
+  letter-spacing: 0.07em;
+}
+#storm #surge svg {
+  fill: currentColor;
+  stroke-width: 0.72;
+  width: 1.25em;
+  height: 1.25em;
+}
+#storm > div button:active,
+#storm #surge:active {
+  background: #fff;
+  color: #151d28;
+  transform: scale(0.95);
+}
+#course,
+#telemetry,
+#callout,
+.guide {
+  left: 50%;
+  transform: translateX(-50%);
+}
+#course {
+  width: 24vw;
+  padding-top: 0.3rem;
+  font: italic 800 clamp(11px, 1.05vw, 16px) Barlow;
+  letter-spacing: 0.09em;
+}
+#course > div {
+  display: flex;
+  justify-content: space-between;
+}
+#leg {
+  white-space: pre;
+  color: var(--volt);
+}
+.line {
+  position: relative;
+  background: #ffffff55;
+  height: 4px;
+  margin-top: 10px;
+}
+#progress {
+  height: 100%;
+  background: var(--volt);
+}
+#progress:after {
+  content: '';
+  float: right;
+  width: 9px;
+  height: 9px;
+  transform: translate(50%, -3px) rotate(45deg);
+  background: var(--volt);
+}
+#course i {
+  position: absolute;
+  left: 21%;
+  width: 6px;
+  height: 9px;
+  top: -3px;
+  background: #8eeeff;
+  transform: skewX(-18deg);
+}
+#course i:nth-of-type(2) {
+  left: 49.3%;
+}
+#course i:last-child {
+  left: 79.3%;
+}
+#score {
+  top: calc(var(--top) + clamp(52px, 5vw, 78px));
+  font: italic 800 clamp(14px, 1.35vw, 23px) Barlow;
+  gap: 9px;
+}
+#score em {
+  display: block;
+  width: 0.96em;
+  height: 1em;
+  border: 3px solid var(--volt);
+  border-radius: 50%;
+  box-shadow: 0 0 8px #b9ff6d55;
+}
+#timer {
+  padding-left: 14px;
+  margin-left: 6px;
+  border-left: 1px solid #fffa;
+  min-width: 6em;
+}
+.steering,
+.pedals {
+  bottom: var(--foot);
+  gap: clamp(12px, 1.4vw, 23px);
+}
+#telemetry {
+  bottom: var(--foot);
+  text-align: center;
+  width: clamp(125px, 15vw, 235px);
+  font: italic 800 13px Barlow;
+  letter-spacing: 0.13em;
+}
+#digits {
+  font: italic 800 clamp(46px, 5.4vw, 95px) / 0.97 Barlow;
+  letter-spacing: -0.057em;
+  padding-right: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
+#power {
+  background: #dbe7f547;
+  height: 7px;
+  margin-top: 10px;
+  mask: repeating-linear-gradient(110deg, #000 0 8%, transparent 8% 10%);
+}
+#power div {
+  height: 100%;
+  background: var(--volt);
+}
+#callout,
+.guide {
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+#callout {
+  top: 18.5%;
+  font: italic 800 clamp(16px, 1.85vw, 32px) Barlow;
+  text-shadow: 0 2px 8px #000;
+}
+.guide {
+  bottom: calc(var(--foot) + clamp(90px, 9vw, 142px));
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  padding: 5px 11px;
+  border-radius: 3px;
+  background: #05121c94;
+}
+.live .guide {
+  display: none;
+}
+#garage {
+  pointer-events: auto;
+  text-shadow: none;
+  touch-action: pan-y;
+  background: #071722f7;
+  border-radius: 18px;
+  width: 398px;
+}
+#garage * {
+  touch-action: pan-y;
+}
+#garage button {
+  min-height: 43px;
+  background: #20303b;
+}
+#garage #continue {
+  background: var(--volt);
+  color: #00182a;
+}
+#garage small,
+#record {
+  color: var(--volt);
+}
+#record {
+  margin: 0 0 15px;
+}
+#garage #wide[hidden] {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  #storm {
+    --foot: max(4vh, env(safe-area-inset-bottom));
+    --key: clamp(54px, 17.5vh, 85px);
+  }
+  #score {
+    top: calc(var(--top) + 44px);
+  }
+  #telemetry {
+    font-size: 10px;
+  }
+  #digits {
+    font-size: 10.8vh;
+  }
+  #power {
+    margin-top: 4px;
+    height: 5px;
+  }
+  .guide {
+    bottom: calc(var(--foot) + 17vh);
+    font-size: 10px;
+  }
+  #garage {
+    width: min(95vw, 640px);
+    padding: 16px;
+  }
+  #garage h1 {
+    font-size: 29px;
+    margin-bottom: 4px;
+  }
+  #garage button {
+    width: 48%;
+    margin: 3px;
+    display: inline-block;
+  }
+  #garage p {
+    font-size: 12px;
+  }
+}
+@media (orientation: portrait) {
+  #storm {
+    --foot: max(4vh, env(safe-area-inset-bottom));
+    --key: clamp(50px, 18vw, 84px);
+    --pad: max(4vw, env(safe-area-inset-left));
+  }
+  #course {
+    top: calc(var(--top) + 99px);
+    width: 92%;
+  }
+  #score {
+    top: calc(var(--top) + 57px);
+  }
+  #callout {
+    top: 27%;
+  }
+  #telemetry {
+    bottom: calc(var(--foot) + var(--key) * 1.7);
+  }
+  .guide {
+    bottom: calc(var(--foot) + var(--key) * 1.7 + 90px);
+    font-size: 10px;
+  }
+  .steering,
+  .pedals {
+    gap: 2.7vw;
+  }
+}
+@media (orientation: landscape) {
+  #storm .guide {
+    left: var(--pad);
+    transform: none;
+    top: calc(var(--top) + clamp(84px, 8.1vw, 125px));
+    bottom: auto;
+    font-size: clamp(10px, 1vw, 14px);
+  }
+  #storm #telemetry {
+    bottom: 3vh;
+  }
+}
+@media (orientation: portrait) {
+  #storm .guide {
+    bottom: calc(var(--foot) + var(--key) * 1.7 + 97px);
+  }
+}

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#090f19" />
+    <link rel="icon" href="data:," />
+    <title>Riftorque • Worlds</title>
+  </head>
+  <body>
+    <div id="hud">
+<div id="combat" hidden role="group" aria-label="Vehicle combat"><button>Shield<small></small></button><button>Cannon<small></small></button><button>Mine<small></small></button></div>
+<section id="paradiseBar" hidden><strong id="paradiseScore"></strong><span id="paradiseTip"></span></section>
+<section id="chaosBar" hidden><strong id="chaosTimer"></strong><span id="chaosTip"></span></section>
+<section id="escape90"  hidden><div><strong id="clock90"></strong><span id="goal90"></span></div><div id="charge90"></div><div id="danger90" hidden></div><div id="fuse90" hidden></div><div class="rail90"><i></i></div></section>
+      <div id="cityNav" hidden><b id="turnHint"></b><span id="nextPlace"></span></div>
+      <button id="enterVenue" hidden>Visit</button>
+      <button id="tow">Tow now</button>
+      <header>
+        <button id="tourButton" aria-label="Open career">
+          <span id="brand">
+            <svg viewBox="0 0 38 34" aria-hidden="true">
+              <path
+                d="M0 18 10 8h14l6-6h7L25 14H12l-4 4Zm0 9 9-9h17l8-8h4L27 23H11l-4 4Zm5 5 6-6h15l-6 6Z"
+              />
+            </svg>
+            RIF<strong>TORQUE</strong></span
+          ><small>CAREER ↗</small>
+        </button>
+        <div class="locality">
+          <div id="district">KASUMI DISTRICT</div>
+          <div id="bank"></div>
+        </div>
+      </header>
+      <div id="health">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 2 3 6v7l3 5 6 4 6-4 3-5V6Z" />
+          <path d="M7 12h3l2-4 2 8 1-4h2" />
+        </svg>
+        <div>
+          <div id="healthline">HULL <span id="condition">100%</span></div>
+          <div id="integrityTrack"><div id="integrity"></div></div>
+        </div>
+      </div>
+      <div id="alt"><span id="altTarget"></span><span id="altitude"></span></div>
+      <button id="quickFix" hidden>⚒ &nbsp; REPAIR</button>
+      <div id="tools">
+        <button id="fly" aria-label="Toggle flight">
+          <svg viewBox="0 0 24 24"><path d="M12 3 2 17l10-4 10 4z M7 20l5-2 5 2" /></svg
+          ><span id="flightLabel">FLY</span>
+        </button>
+        <button id="fold" hidden aria-label="Fold wings"><span>FOLD</span></button>
+        <button id="rear" data-key="KeyL" hidden aria-label="Hold for rear view">
+          <svg viewBox="0 0 24 24"><path d="M3 6h18l2 10-11 2-11-2zM7 13l5-4 5 4" /></svg>
+        </button>
+        <button id="view" aria-label="Switch camera">
+          <svg viewBox="0 0 24 24">
+            <path d="M2 7h5l2-3h6l2 3h5v13H2Z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
+        <span id="weather"
+          ><svg viewBox="0 0 24 24">
+            <path
+              id="skyIcon"
+              d="M5 15a4 4 0 0 1 0-8 7 7 0 0 1 13 2 3 3 0 0 1 0 6M9 14l-2 5m7-5-2 6m6-3-1 3"
+            /></svg
+          ><span id="sky"></span></span
+        ><button aria-label="Toggle sound" id="sound"></button
+        ><button aria-label="Pause" id="pause">
+          <svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14M16 5v14" /></svg>
+        </button>
+      </div>
+      <button id="worldCard" hidden>WORLD TOUR &nbsp; ›</button>
+      <div id="stageInfo" hidden></div>
+      <div id="compass" hidden>▲</div>
+      <button id="driveCard" hidden><span>60 S</span> OVERDRIVE &nbsp; ›</button>
+      <div id="driveHud" hidden>
+        <div><strong id="driveTime"></strong><b id="driveScore"></b><em id="driveChain"></em></div>
+        <div class="driveTrack"><div id="driveFill"></div></div>
+        <small id="driveNext"></small><span id="driveHit"></span>
+      </div>
+      <button id="mission">
+        <span class="flag"></span
+        ><span
+          ><small id="type">CRASH TEST</small><b id="name">Impact Lab</b><span id="desc"></span
+        ></span>
+      </button>
+      <button id="special" hidden><span id="powerName"></span><small id="powerTime"></small></button>
+      <button id="airRoll" hidden aria-label="Barrel roll">ROLL</button>
+      <button id="pulse" aria-label="Destruction pulse">
+        <svg viewBox="0 0 32 32">
+          <path d="M3 12 11 7 14 2 19 9 30 6 24 16 29 26 19 24 12 30 10 21 2 20 8 15Z" />
+          <path d="m18 10-6 7h4l-1 5 6-8h-4z" />
+        </svg>
+        <span id="charge">PULSE</span>
+      </button>
+      <div id="wanted" hidden>
+        <small id="dispatch"></small>
+        <div id="stars"></div>
+        <div id="pursuit"></div>
+        <div id="meter"><div></div></div>
+        <div id="bounty"></div>
+      </div>
+      <div id="notice"></div>
+      <div id="trick" aria-live="polite"></div>
+      <div id="skill"></div>
+      <div id="map" role="button" tabindex="0" aria-label="Open city map">
+        <canvas width="400" height="400" id="radar"></canvas>
+        <div id="road">KASUMI AVE</div>
+      </div>
+      <div id="gauge">
+        <div id="pace"></div>
+        <div id="speed">000</div>
+        <div id="units"><i id="gear">N</i> KM/H</div>
+        <div id="boost">
+          N₂O
+          <div id="fuel"></div>
+        </div>
+      </div>
+      <footer>
+        <kbd>W A S D</kbd> Drive <kbd>SPACE</kbd> Drift <kbd>SHIFT</kbd> Nitro <kbd>F</kbd> Flight
+        <kbd>E Q</kbd> Altitude <kbd>C</kbd> Camera <kbd>R</kbd> Reset <kbd>V</kbd> Career
+        <kbd>B</kbd> Pulse <kbd>Z</kbd> Wings <kbd>L</kbd> Rear
+      </footer>
+      <div id="touch">
+        <div class="cluster">
+          <button aria-label="Turn left" data-key="KeyA">
+            <svg viewBox="0 0 24 24"><path d="m16 4-9 8 9 8" /></svg>
+          </button>
+          <button aria-label="Turn right" data-key="KeyD">
+            <svg viewBox="0 0 24 24"><path d="m8 4 9 8-9 8" /></svg>
+          </button>
+          <button id="skid" data-key="Space">DRIFT</button>
+          <div id="climb">
+            <button aria-label="Descend" data-key="KeyQ">−</button
+            ><button aria-label="Ascend" data-key="KeyE">+</button>
+          </div>
+        </div>
+        <div class="cluster">
+          <button aria-label="Nitro" data-key="ShiftLeft">
+            <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8L21 9h-9Z" /></svg>
+          </button>
+          <button aria-label="Brake or reverse" data-key="KeyS">
+            <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4ZM9 10v4m6-4v4" /></svg>
+          </button>
+          <button aria-label="Accelerate" data-key="KeyW">
+            <svg viewBox="0 0 24 24"><path d="m5 12 7-7 7 7M5 20l7-7 7 7" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+    <dialog id="driveBoard" aria-labelledby="driveTitle">
+      <div class="driveHeader">
+        <div>
+          <small>RIFTORQUE &nbsp; / &nbsp; 60 SECOND SERIES</small>
+          <h1 id="driveTitle">OVERDRIVE</h1>
+        </div>
+        <button id="driveClose" aria-label="Back">✕</button>
+      </div>
+      <div id="drivePicker">
+        <div id="driveRoutes"></div>
+        <p>
+          Hit the gold zone for nitro. Chain gates, drifts and close passes within 7 seconds for up to 5×
+          points. Hard hits break the chain. Race your best ghost on retries.
+        </p>
+        <p id="drivePaint"></p>
+      </div>
+      <div id="driveResults" hidden>
+        <div id="driveRank"></div>
+        <div id="driveFinal"></div>
+        <p id="driveStats"></p>
+        <p id="driveBest"></p>
+        <p id="drivePrize"></p>
+        <div class="driveActions">
+          <button id="driveAgain">Retry</button><button id="driveMore">Routes</button
+          ><button id="driveExit">Free drive</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="dataNotice" aria-labelledby="dataTitle">
+      <h2 id="dataTitle">Riftorque privacy</h2>
+      <p>
+        Riftorque saves progress, ghost runs and preferences on this device. Clearing app or browser
+        storage removes them. There is no game account or cloud save.
+      </p>
+      <p id="dataOffline">This edition has no ad SDK and makes no advertising requests.</p>
+      <div id="dataAds" hidden>
+        <p>
+          This edition uses Google's consent service at launch. When you choose a rewarded ad, Google
+          Mobile Ads may collect and share IP address, device or account identifiers, ad interactions and
+          diagnostics for advertising, analytics and fraud prevention.
+        </p>
+        <p>
+          Skip the offer to keep playing with your base rewards. Where applicable, choose Ad privacy
+          options in the pit stop to change consent. Google handles its data under its own privacy and
+          retention policies at policies.google.com/privacy.
+        </p>
+        <p>For questions about Riftorque use the developer contact on the game's store listing.</p>
+      </div>
+      <button id="dataClose">Back to pit stop</button>
+    </dialog>
+    <dialog id="worlds" aria-label="World Tour"></dialog>
+    <dialog id="finish90" aria-labelledby="title90">
+<small>RIFTORQUE &nbsp; / &nbsp; LAST 90 SECONDS</small>
+<h2 id="title90"></h2>
+<p id="stats90"></p>
+<div class="choices90"><button id="retry90">Race again</button><button id="exit90">Free drive</button>
+<button id="hard90">Redline / Stay above 150 km/h</button></div>
+</dialog>
+<dialog id="chaosEnd" aria-labelledby="chaosTitle">
+<small id="chaseLabel">RIFTORQUE / CHAOS MODE</small>
+<h2 id="chaosTitle"></h2><p id="chaosResult"></p><p id="chaosPrize"></p>
+<section id="overtimeOffer" hidden>
+  <strong>OVERTIME · 10★ FROM THE START</strong>
+  <p>8 barriers in 70 seconds. Lose or quit and you lose this bounty. Your first win stays saved.</p>
+  <button id="overtimeStart"></button>
+</section>
+<div class="chaseActions"><button id="chaosRetry">Retry</button> <button id="chaosExit">Free drive</button></div>
+</dialog>
+<dialog id="takeHub" aria-label="City Takeover"></dialog><dialog id="bossHub" aria-label="Boss Pursuits"></dialog><dialog id="rescueHub" aria-label="Natural Disasters"></dialog><dialog id="heistHub" aria-label="Black Market Heists"></dialog>
+<dialog id="empire" aria-label="Underground Racing Empire"></dialog>
+<dialog id="outbreakPit" aria-labelledby="outbreakTitle">
+<h2 id="outbreakTitle">Zombie Apocalypse</h2>
+<p>Three waves. Defeat each mutant, pick up two survivors at the amber gate and drive through the green safe house to resupply.</p>
+<p>Hold Fire or B in range. Dodge the red blast zone. Ram mutants with nitro if you run out of ammo.</p>
+<button id="warden">Warden · Heavy armour · Twin cannon</button>
+<button id="valkyrie">Valkyrie · Light armour · Arc launcher</button>
+<button id="outbreakBack">Back to pit stop</button>
+</dialog>
+<dialog id="truckPit"  aria-labelledby="truckTitle">
+<h2 id="truckTitle">Monster Truck Mayhem</h2>
+<p>Crush 8 cars and score 5,000 points in 45 seconds. Survive the police. Tap Flip as you leave a ramp or press B.</p>
+<div class="tracks"><button id="truckStart0"></button><button id="truckStart1"></button></div>
+<p id="truckBalance"></p>
+<div><button id="truckKit0"></button><button id="truckKit1"></button><button id="truckKit2"></button></div>
+<button id="truckBack">Back to pit stop</button>
+</dialog>
+<dialog id="menu">
+      <small>RIFTORQUE &nbsp; / &nbsp; WORLDS</small>
+      <h1>Pit stop</h1>
+      <small id="frameRate">Drive for 5 seconds to measure FPS</small>
+      <div id="records"></div>
+      <button id="outbreakMode">Zombie Apocalypse</button><button id="mayhemMode">Monster Truck Mayhem</button><button id="companyMenu">Criminal Empire</button><button id="takeMenu">City Takeover</button><button id="bossMenu">Boss Pursuits</button><button id="rescueMenu">Natural Disasters</button><button id="trainMode">The Unstoppable Train</button><button id="blackoutMode">Midnight Blackout</button><button id="volcanoMode">Volcano Apocalypse</button><button id="tsunamiMode">Tsunami Escape</button><button id="titanMode">Titan Pursuit</button><button id="skyjackMode">Skyjack</button><button id="cascadeMode">Cascade Run</button><button id="apocalypseMode">Project Apocalypse</button><button id="paradiseMode">Destruction Paradise</button><button id="heistMenu">Black Market Heists</button><button id="wantedMode">Most Wanted / 10★</button><button id="empireMenu">Underground / Crew races</button><button id="chaosMode">Chaos Mode / 7★</button><button id="worldMenu">World Tour / Maps</button><button id="mods">Workshop</button><button id="disaster90">Disaster Run</button><button id="last90">Last 90 Seconds</button>
+      <div id="sponsor" hidden>
+        <button id="watchReward"></button><span id="adStatus" role="status"></span>
+      </div>
+      <button id="driveMenu">⚡ Overdrive / 60 s</button>
+      <button id="resume">Resume driving</button><button id="mirage">Stunts / Mirage Mile</button
+      ><button id="manhunt">★★★★★ Manhunt</button><button id="showCars">Garage</button
+      ><button id="mode">Career</button><button id="paint">Paint</button
+      ><button id="camera">Camera</button><button id="climate">Weather</button
+      ><button id="time">Time</button><button id="coast">Switch to Stormline</button
+      ><button id="reset">Repair & return to start</button> <button id="assist">Lane assist</button
+      ><button id="photo">Hide HUD · tap to restore</button> <button id="quality">Graphics</button>
+      <button id="actionCam">Action cam</button><button id="travel">City map & fast travel</button>
+      <button id="noticeButton">Privacy &amp; local saves</button>
+      <button id="privacy" hidden>Ad privacy options</button>
+      <p id="chaosStats"></p>
+      <p>
+        Action cam • In chase view, big hits and aerial tricks trigger a brief slow-motion camera move.
+        Switch this off for uninterrupted driving.
+      </p>
+      <p>
+        Manhunt • Start a five-star chase. Pass moving roadblocks on the open side. A PIT warning means a
+        cruiser is lining up with your rear wheel. Dodge, boost or hit Pulse.
+      </p>
+      <p>
+        Drift • Turn at speed, tap Drift and keep the gas on. Steer back into the slide and ease off
+        Drift to straighten up.
+      </p>
+      <p>
+        Mirage Mile • Hold gas through the four jumps. Launch at 75 km/h or faster. Hold drift at takeoff
+        for an extra spin. Land straight to chain jumps and refill nitro.
+      </p>
+      <p>
+        Free drive • Ram a building at about 110 km/h or hit Pulse (B). Escape the patrols to bank your
+        bonus. Break their line of sight or outrun them. If they pin you down, the bonus is lost. Reset,
+        travel or starting a career event rebuilds the city.
+      </p>
+      <p>
+        Impact Lab • Break all three gates, then smash into the target tower at 190 km/h or faster. Tap
+        the minimap for fast travel. Swipe the scenery to look around. Air Mail handles takeoff, steering
+        assistance and landing. Control speed and match each gate’s altitude.
+      </p>
+      <div id="workshop">
+        <h2>GARAGE <span id="wallet"></span></h2>
+        <div><button id="part0"></button><button id="part1"></button><button id="part2"></button></div>
+      </div>
+      <p>
+        Drift at speed, make a close pass, or collect blue sky cells in free flight. Win events for
+        credits to buy cars and upgrades. Tap the ability button or press T in free drive. At five stars,
+        fly over spike strips or use Pulse to clear them.
+      </p>
+      <p>
+        Tap the event card or press Enter to start or cancel. Choose FLY (F) over a street. Hold + / − (E
+        / Q) to change altitude. Land over an open road or tap DIVE over deep water. Tow now (R) recovers
+        a sinking car. In free flight, tap FOLD (Z) to drop, then OPEN (Z) to recover. A hard landing
+        sends a shockwave through the street and damages your car. During a chase, hold the mirror button
+        (L) to look behind you. X repairs in free drive. M toggles sound. Esc pauses.
+      </p>
+    </dialog>
+    <dialog id="dealer" aria-labelledby="carName">
+      <div class="dealerTop">
+        <nav id="collections" aria-label="Garage collections"></nav
+        ><span id="funds"></span><button id="exitGarage" aria-label="Back to pit stop">✕</button>
+      </div>
+      <div class="showFloor">
+        <div id="turntable"></div>
+        <small>DRAG TO ROTATE</small>
+      </div>
+      <section id="spec">
+        <small id="carType"></small>
+        <h2 id="carName"></h2>
+        <div id="ratings"></div>
+        <strong id="carPower"></strong>
+        <p id="carStory"></p>
+        <button id="purchase"></button>
+      </section>
+      <nav id="lineup" aria-label="Cars"></nav>
+    </dialog>
+    <dialog id="tour" aria-labelledby="tourTitle">
+      <div class="tourHeader">
+        <div>
+          <small id="rank"></small>
+          <h1 id="tourTitle">Impact Tour</h1>
+        </div>
+        <button id="tourClose">Back</button>
+      </div>
+      <div id="tourGrid"></div>
+      <div id="brief">
+        <div>
+          <strong id="briefName"></strong>
+          <p id="briefText"></p>
+        </div>
+        <button id="launch">Start run</button>
+      </div>
+      <p id="tourPrize"></p>
+    </dialog>
+    <dialog id="finish" aria-labelledby="resultTitle">
+      <small id="resultMode"></small>
+      <h1 id="resultTitle"></h1>
+      <div id="resultInfo"></div>
+      <p id="resultText"></p>
+      <div class="finishActions">
+        <button id="retry">Retry</button><button id="nextRun">Next event</button>
+        <button id="watch">Watch replay</button><button id="choose">Career</button
+        ><button id="free">Free drive</button>
+      </div>
+    </dialog>
+    <div id="playback" hidden>
+      <b>● &nbsp; REPLAY</b><span id="replaySpeed"></span><button id="skip">Skip ›</button>
+    </div>
+    <section id="visit" hidden aria-label="Explore a venue">
+      <div id="visitTitle"><small id="venueArea"></small><span id="venueName"></span></div>
+      <button id="returnCar">Return to car</button>
+      <div id="walkStick" aria-label="Move"><i></i></div>
+      <div id="visitStatus"></div>
+      <div id="walkHint">Drag to look around <span class="keyboard"> · WASD move · E interact · Esc return</span></div>
+      <button id="service" hidden>Use</button>
+    </section>
+    <dialog id="atlas">
+      <div>
+        <small>FREE ROAM</small>
+        <h1>City map</h1>
+        <div class="mapActions"><button id="back">Back to game</button><button id="worldAtlas">World Tour ›</button></div>
+        <div id="routing"><button id="fast" aria-pressed="true">Fast travel</button><button id="routeMode" aria-pressed="false">Set GPS</button><button id="cruise" hidden>Drive all 14</button><button id="cancelNav" hidden>Clear</button></div>
+        <div class="mapMode"><button id="districtTab" aria-pressed="true">Districts</button><button id="portTab" aria-pressed="false">Classic</button><button id="mixedTab" aria-pressed="false">Worlds</button></div>
+        <div id="metroPorts"></div><div id="ports" hidden></div><div id="mixedPorts" hidden></div>
+        <p id="mapNote">Travel rebuilds the city, ends events and forfeits the pursuit bonus.</p>
+      </div>
+      <canvas width="1140" height="720" id="chart"></canvas>
+    </dialog>
+    <div id="load">RIF<strong>TORQUE</strong><small>W O R L D S</small></div>
+    <script type="module" src="/src/entry.ts"></script>
+  </body>
+</html>

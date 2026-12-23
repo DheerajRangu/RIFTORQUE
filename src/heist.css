@@ -1,0 +1,129 @@
+#menu #heistMenu {
+  background: #76e8c4;
+  color: #071d21;
+  font-weight: 900;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) {
+  width: min(720px, 94vw);
+  max-height: 94dvh;
+  overflow-y: auto;
+  background: linear-gradient(140deg, #152837, #090e19);
+  color: #f3f8ff;
+  border: 1px solid #467079;
+  border-top: 4px solid #76e8c4;
+  padding: 16px;
+  font:
+    600 14px Barlow,
+    sans-serif;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) h2 {
+  margin: 0;
+  font: italic 900 30px Barlow;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) small,
+#heistReport {
+  color: #76e8c4;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) button {
+  margin: 0;
+  width: auto;
+  padding: 10px 14px;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) .contracts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) .contracts button {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  background: #172334;
+  color: white;
+  border: 1px solid #425465;
+  border-top: 3px solid var(--ink);
+  font-size: 14px;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) .contracts small {
+  color: var(--ink);
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) b {
+  font-size: 20px;
+  font-style: italic;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) em {
+  background: var(--ink);
+  color: #111a26;
+  padding: 7px;
+  text-align: center;
+  font-weight: 900;
+  border-radius: 4px;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) footer {
+  margin-top: 10px;
+  color: #aec7cf;
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  :is(#heistHub, #rescueHub, #bossHub, #takeHub) .contracts {
+    grid-template-columns: 1fr;
+  }
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) header,
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) footer {
+  position: static;
+  transform: none;
+  white-space: normal;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) footer {
+  display: block;
+}
+:is(#heistHub, #rescueHub, #bossHub, #takeHub) p {
+  margin: 8px 0 12px;
+}
+#heistReport {
+  display: block;
+  padding: 7px 0;
+  background: #0b1823;
+  text-align: center;
+}
+#menu #rescueMenu {
+  background: #ffba64;
+  color: #182031;
+  font-weight: 900;
+}
+#rescueHub {
+  width: min(850px, 96vw);
+  border-top-color: #ffba64;
+}
+#rescueHub strong {
+  color: #ffba64;
+}
+@media (min-width: 680px) {
+  #rescueHub .contracts {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 679px) {
+  #rescueHub .contracts {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+#menu #bossMenu {
+  background: #ff7266;
+  color: #1a1015;
+  font-weight: 900;
+}
+#bossHub {
+  border-top-color: #ff7266;
+}
+#bossHub strong {
+  color: #ffcb78;
+}
