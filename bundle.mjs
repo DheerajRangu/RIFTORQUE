@@ -29,6 +29,6 @@ const licenses = [
   '@fontsource/barlow-condensed',
 ]
   .map((name) => name + '\n' + read('node_modules/' + name + '/LICENSE'))
-  .join('\n\n')
+  .join('\n\n') + '\n' + read('src/kasumi-assets/CAR.md') + '\n' + read('src/kasumi-assets/SOURCES.md')
 writeFileSync('dist/LICENSES.txt', licenses)
 writeFileSync('NEON-VELOCITY.html', html + '\n<!--\n' + licenses + '\n-->')

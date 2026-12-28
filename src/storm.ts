@@ -1,4 +1,5 @@
 import { mobile, cadence } from './mobile'
+import { startupError, watchGame } from './lifecycle'
 import * as T from 'three'
 import { coast, track, yaw, point, arc, gaps, gates, length, open } from './coast'
 import { ghost } from './ghost'
@@ -255,9 +256,13 @@ shell.querySelectorAll<HTMLButtonElement>('[data-input]').forEach((b) => {
   b.onlostpointercapture = () => held.delete(k)
   b.oncontextmenu = (e) => e.preventDefault()
 })
-window.addEventListener('blur', () => held.clear())
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !paused) pause()
+const life = watchGame({
+  canvas: renderer.domElement,
+  paused: () => paused,
+  audio: () => audio,
+  release: () => held.clear(),
+  resetTime: () => { last = performance.now() },
+  restored: resize,
 })
 menu.oncancel = (e) => {
   e.preventDefault()
@@ -377,8 +382,9 @@ async function start() {
     frames = 0
   function frame(now: number) {
     requestAnimationFrame(frame)
+    if (life.blocked()) return
     if (!present(now)) return
-    const delta = (now - last) * 0.001,
+    const delta = Math.max(0, now - last) * 0.001,
       dt = Math.min(0.08, delta)
     last = now
     if (paused) return
@@ -451,10 +457,9 @@ async function start() {
     renderer.render(scene, cam)
     display()
   }
-  frame(performance.now())
+  last = performance.now()
+  frame(last)
   $('load').remove()
+  life.ready()
 }
-start().catch((e) => {
-  console.error(e)
-  $('load').textContent = 'Scene failed to load. Please reload.'
-})
+start().catch(startupError)

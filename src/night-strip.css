@@ -1,0 +1,179 @@
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) {
+  width: min(92vw, 560px);
+  max-height: 94dvh;
+  overflow: auto;
+  background: #0d1923;
+  color: #fcf2de;
+  padding: clamp(12px, 3vh, 24px);
+  border: 1px solid #455c67;
+  border-top: 3px solid #efa972;
+  border-radius: 12px;
+  font:
+    600 15px Barlow,
+    sans-serif;
+}
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults)::backdrop {
+  background: #040912c9;
+}
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) header {
+  display: flex;
+  position: static;
+  justify-content: space-between;
+  align-items: center;
+}
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) h2 {
+  font: italic 800 26px Barlow;
+  margin: 0;
+}
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) button,
+#visit #joinClubs {
+  font: 700 15px Barlow;
+  min-height: 44px;
+  padding: 9px;
+  border-radius: 7px;
+  background: #23404a;
+  color: white;
+  border: 1px solid #64828b;
+}
+#nightResult {
+  margin: 10px 0;
+  color: #b6d5dc;
+}
+#nightGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+#nightGrid button {
+  display: grid;
+  text-align: left;
+  gap: 6px;
+  align-content: start;
+  background: #301f22;
+  border-color: #c27754;
+}
+#nightGrid #nightStop {
+  background: #142e33;
+  border-color: #57b3a2;
+}
+#nightGrid strong {
+  color: #ffb47f;
+  font: italic 800 19px Barlow;
+}
+#nightStop strong {
+  color: #77eccf;
+}
+#nightGrid small {
+  font: 500 14px Barlow;
+  line-height: 1.25;
+}
+#nightGrid span {
+  font-size: 13px;
+  color: #ffde9b;
+}
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) #nightCrew {
+  width: 100%;
+}
+#visit #joinClubs {
+  top: calc(4% + 55px);
+  right: 3%;
+  background: #ffb983;
+  color: #152331;
+}
+:is(#alienLine,#huntLine,#meteorLine,#deathLine,#raidLine,#nightLine,#freightLine,#skyLine,#lanternLine):not([hidden]) {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--bar) + 60px);
+  transform: translateX(-50%);
+  font: 700 14px Barlow;
+  background: #071728ea;
+  color: #ffe0af;
+  padding: 8px 12px;
+  border-radius: 7px;
+  text-align: center;
+  pointer-events: none;
+}
+#hud:has(:is(#alienLine,#huntLine,#meteorLine,#deathLine,#raidLine,#nightLine,#freightLine,#skyLine,#lanternLine):not([hidden])) :is(#mission, #driveCard, #worldCard, #cityNav) {
+  display: none;
+}
+@media (max-width: 520px) {
+  :is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) header {
+    flex-wrap: wrap;
+  }
+  #nightGrid {
+    grid-template-columns: 1fr;
+  }
+  #visit #joinClubs {
+    top: 20%;
+  }
+}
+
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) #nightClose {
+  width: auto;
+  flex: none;
+}
+:is(#alienBoard,#huntBoard,#meteorBoard,#deathBoard,#raidBoard,#nightBoard,#skyResults,#lanternResults) header {
+  gap: 8px;
+}
+#nightGrid small {
+  letter-spacing: normal;
+  color: #ecdfd1;
+}
+
+#skyResults{width:min(90vw,380px);text-align:center;border-top-color:#62f4ce}
+#skyResults button{width:100%;margin:4px auto;text-align:center}
+#skyResults #skyAgain{background:#77f5cf;color:#132637}
+
+#skyLine:not([hidden]){
+ left:3%;top:calc(var(--bar) + 52px);max-width:25vw;transform:none;
+ font-size:clamp(12px,1.5vw,16px);line-height:1.2;color:#c0fff1;border-left:3px solid #7beed4;
+ text-align:left;padding:6px 9px;
+}
+@media(max-height:440px){#skyLine:not([hidden]){top:23%;max-width:27vw}}
+
+#lanternResults{width:min(90vw,380px);text-align:center;max-height:95dvh}
+#lanternResults p{margin:8px auto}
+#lanternResults button{width:100%;margin:3px auto;text-align:center}
+#lanternResults #lanternAgain{background:#ffbc75;color:#19242a}
+#lanternLine:not([hidden]){top:calc(var(--bar) + 50px);width:max-content;max-width:52vw}
+#midnight{border:1px solid #507483;border-radius:9px;padding:10px;background:linear-gradient(115deg,#102d37,#151c2a);margin:10px 0}
+#midnight strong{color:#ffca78;letter-spacing:1px}
+#midPrize{float:right;font-size:13px}
+#midCrews{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:9px;clear:both}
+#nightBoard #midCrews button{padding:7px 2px;font-size:14px}
+#midCrews small{display:block;margin-top:3px}
+#nightBoard #midCrews [aria-pressed=true]{background:#9ee5d2;color:#102832}
+#midCrews button:disabled{opacity:.55}
+#midBrief{font-weight:500;margin:9px 0}
+#midnight select{background:#14202d;color:#fff;border:1px solid #557583;border-radius:6px;max-width:55%;height:44px}
+#nightBoard #midStart{background:#ffc56a;color:#131e24;float:right}
+#midnight:after{content:'';display:block;clear:both}
+@media(max-width:490px){#midPrize{float:none;display:block}#nightBoard #midStart{float:none;width:100%;margin-top:6px}#midnight select{max-width:80%}}
+#hud:has(#raidLine:not([hidden])) #quickFix {top:calc(var(--bar) + 101px)}
+#nightBoard [hidden]{display:none!important}
+#bay46 select{background:#132d38;border:1px solid #69ddc7;color:white;padding:10px;border-radius:6px}
+#hud:has(:is(#alienLine,#huntLine,#meteorLine,#deathLine):not([hidden])) :is(#quickFix,#fly,#skill){display:none}
+#hud #alienLine.danger,#hud #huntLine.danger,#hud #meteorLine.danger,#hud #deathLine.danger{background:#931f0df0;color:white}
+#hud:has(#alienLine:not([hidden])) #fold{display:none}
+#hud #alienLine:not([hidden]) {
+  left: max(14px,env(safe-area-inset-left));
+  top:calc(var(--bar) + 48px);
+  transform:none;
+  max-width:29vw;
+}
+@media (orientation:portrait){
+  #hud #alienLine:not([hidden]){left:50%;top:calc(var(--bar) + 112px);transform:translateX(-50%);width:max-content;max-width:90vw}
+}
+#hud:has(#nightLine:not([hidden])) #quickFix {top:calc(var(--bar) + 110px)}
+
+/* Leave the meteor trajectory above the vanishing point unobstructed. */
+@media (orientation:landscape){
+  #hud #meteorLine:not([hidden]){
+    left:max(12px,env(safe-area-inset-left));
+    transform:none;
+    max-width:27vw;
+    text-align:left;
+    top:calc(var(--bar) + 72px);
+  }
+}

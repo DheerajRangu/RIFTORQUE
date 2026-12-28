@@ -62,3 +62,16 @@ for (const hz of [15, 30, 60, 120]) {
   assert(!live())
 }
 console.log('Blackout detection, generator count, timer, retry and scoring OK')
+beginBlackout()
+mode.started=true
+for(const [i,z] of [770,570,330].entries()){
+  stepBlackout(.02,2,z)
+  assert.equal(run.count,i+1)
+  assert.equal(run.flash,1)
+  stepBlackout(.5,2,z+5)
+  assert.equal(run.flash,0)
+  assert.equal(run.count,i+1)
+}
+beginBlackout()
+assert.equal(run.count,0)
+assert.equal(run.flash,0)

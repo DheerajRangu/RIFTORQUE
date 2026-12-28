@@ -1,3 +1,11 @@
+import {burnout} from './burnout'
+import {chain} from './breakline.ts'
+import {meteor} from './meteor-rules'
+import {hunt} from './hunt-rules'
+import { squall } from './squall'
+import { drivetrain } from './tachometer'
+import {skyRun} from './skyport-course'
+import {onRunway} from './metro-map'
 import { live as outbreakLive, run as outbreak, goalZ, lane as pickupLane } from './outbreak-rules'
 import { trainPosition, trainLive, run as trainRun } from './train-rules'
 import { paradise } from './paradise-rules'
@@ -7,7 +15,7 @@ import { chaos } from './chaos-state'
 import { dive } from './submersible'
 import { gps } from './city-gps'
 import { boroughAt, boroughs } from './boroughs'
-import { padApproach, metroName, districts, mountainLine, pad as airPad } from './metro-map'
+import { padApproach, metroName, districts, cedarLine, mountainLine, pad as airPad } from './metro-map'
 import { guide, circuit, sights } from './basin-loop'
 import { vault, activeRun, driftReady, canHack, canSteal, carrying } from './vault'
 import { riverBank, sideRoads, districtName, railZ, stormX } from './basin-map'
@@ -143,6 +151,13 @@ function radar() {
       map.beginPath()
       for (const q of mountainLine) map.lineTo(q.x, q.z)
       map.stroke()
+  map.save()
+  map.beginPath()
+  map.lineWidth=10
+  map.strokeStyle='#9adbbe'
+  for(const node of cedarLine)map.lineTo(node.x,node.z)
+  map.stroke()
+  map.restore()
     }
     for (const b of boroughs) {
       if (Math.abs(x - b.x) > 900 || Math.abs(z - b.z) > 900) continue
@@ -346,6 +361,8 @@ export function hud(hour: number) {
   }
   el('pulse').hidden = (heistDrive.below && !paradise.blackout) || !heat.free
   el('charge').textContent =
+    meteor.active ? (meteor.shield?'GUARD':meteor.cooldown?meteor.cooldown.toFixed(1)+'s':'PULSE') :
+    hunt.active ? (hunt.shield>0?'GUARD':hunt.cooldown>0?hunt.cooldown.toFixed(1)+'s':'PULSE') :
     heat.cooldown > 0
       ? heat.cooldown.toFixed(1) + 's'
       : canSteal()
@@ -357,7 +374,7 @@ export function hud(hour: number) {
             : 'PULSE'
   el('pulse').classList.toggle('armed', canSteal() || canHack() || driftReady())
   el('pulse').style.setProperty('--driftCharge', Math.round(vault.charge * 100) + '%')
-  el('pulse').classList.toggle('charging', heat.cooldown > 0)
+  el('pulse').classList.toggle('charging', meteor.active ? meteor.cooldown>0&&!meteor.shield : hunt.active ? hunt.cooldown>0 && !hunt.shield : heat.cooldown > 0)
   el('mission').style.display = wanted ? 'none' : ''
   el('wanted').hidden = !wanted
   if (wanted) {
@@ -390,10 +407,12 @@ export function hud(hour: number) {
         ? 'Arrest in ' + (arrestSeconds() - heat.capture).toFixed(1) + 's'
         : escape
           ? 'Escape in ' + (escapeSeconds() - heat.search).toFixed(1) + 's'
+          : heat.airLock ? 'Searchlight · Pulse to jam'
           : 'Nearest patrol  ' + Math.round(heat.closest) + ' m'
     if (!done && !capture) {
       el('wanted').classList.toggle('pitWarning', !!heat.warning)
       if (heat.incident > 0) el('pursuit').textContent = 'Pedestrian hit'
+      if(chain.notice>0&&!heat.incident)el('pursuit').textContent=chain.label+'  ×'+chain.count
       if (heat.warning) el('pursuit').textContent = heat.warning
       if (strip.flat > 0) el('dispatch').textContent = 'TYRES  /  ' + strip.flat.toFixed(1) + 's'
       else if (strip.root.visible && strip.distance < 180)
@@ -414,8 +433,10 @@ export function hud(hour: number) {
     )
     el('bounty').textContent = done
       ? ''
+      : heat.crew && !heat.reward && !chain.bonus ? 'Avoid arrest'
       : (heat.comboTime > 0 && heat.combo > 1 ? '×' + heat.combo + '  /  ' : '') +
-        heat.reward +
+        (chain.count ? 'ESCAPE ×'+chain.count+'  /  ' : '') +
+        (heat.reward+chain.bonus) +
         ' CR at risk'
   }
   el('hud').classList.toggle('overboard', sinking.active)
@@ -485,7 +506,7 @@ export function hud(hour: number) {
           : 'LOCK'
       : flying
         ? state.target
-          ? distance === 0
+          ? distance === 0 || (!trip.map && player.root.position.y>=airPad.y && onRunway(player.root.position.x,player.root.position.z))
             ? 'LAND'
             : distance > 0
               ? distance + ' M'
@@ -530,7 +551,7 @@ export function hud(hour: number) {
     lastIcon = icon
   }
   el('sky').textContent =
-    pad(Math.floor(hour)) + ':' + pad(Math.floor((hour % 1) * 60)) + '  /  ' + weather
+    pad(Math.floor(hour)) + ':' + pad(Math.floor(hour * 60 + 1e-9) % 60) + '  /  ' + (squall.warning || weather)
   const { x, z } = player.root.position,
     area = x > 1025 ? 'BEACON' : x > 630 ? (Math.abs(z) < 480 ? 'TIDEWAY' : 'MARINA') : district(x, z)
   el('district').textContent = area === 'TIDEWAY' ? 'TIDEWAY QUAY' : area + ' DISTRICT'
@@ -551,6 +572,10 @@ export function hud(hour: number) {
     el('road').textContent =
       stop === 6 ? 'PAD 03' : stop === 5 ? 'RIDGE ROAD' : districts[stop].name.toUpperCase()
   }
+  if(!trip.map && (skyRun.active || (player.root.position.y>=67 && onRunway(x,z)))){
+    el('district').textContent='SKYPORT INTERNATIONAL'
+    el('road').textContent=skyRun.active?'SKYPORT SPRINT':'RUNWAY 36'
+  }
   if (trip.map) {
     el('district').textContent = (
       trip.map === 1 && trip.stage < 0 ? districtName(x, z) : worlds[trip.map].name
@@ -558,13 +583,12 @@ export function hud(hour: number) {
     el('road').textContent = themeFor(trip.map)?.name ?? (trip.map === 1 ? 'BASIN LOOP' : 'ICE CIRCUIT')
   }
   el('speed').textContent = String(v).padStart(3, '0')
-  el('gear').textContent = state.flying
-    ? 'F'
-    : v === 0
-      ? 'N'
-      : state.speed < 0
-        ? 'R'
-        : String(Math.min(6, 1 + Math.floor(v / 48)))
+  const {gear,rpm} = drivetrain(v,state.speed < 0,state.flying,burnout.spin)
+  el('gear').textContent = gear
+  if (el('hud').classList.contains('cinema')) {
+    el('revs').textContent = rpm ? rpm + ' RPM' : 'FLIGHT'
+    el('revArc').style.setProperty('--sweep', rpm * .033 + 'deg')
+  }
   el('fuel').style.setProperty('--fuel', state.fuel + '%')
   el('pace').style.setProperty('--pace', Math.min(100, v / 3.4) + '%')
 }

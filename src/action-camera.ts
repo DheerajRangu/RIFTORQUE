@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 
-type Shot = 'jump' | 'patrol' | 'traffic' | 'wall' | 'drop'
+type Shot = 'escape' | 'jump' | 'patrol' | 'traffic' | 'wall' | 'drop'
 const smooth = MathUtils.smoothstep
 export const director = {
   enabled: true,
@@ -31,7 +31,7 @@ export function beginShot(kind: Shot, side: number, subject: Vector3 | null = nu
   if (!d.enabled || !d.allowed || d.cooldown > 0 || d.length) return
   d.age = 0
   d.kind = kind
-  d.length = kind === 'jump' ? 1.13 : kind === 'patrol' ? 1.26 : 1
+  d.length = kind === 'wall' || kind === 'traffic' ? 1.32 : kind === 'jump' ? 1.13 : kind === 'patrol' ? 1.26 : 1
   d.side = Math.sign(side) || 1
   d.subject = subject
   d.cooldown = kind === 'jump' ? 3.1 : 3.8
@@ -51,7 +51,7 @@ export function advanceShot(delta: number, allowed: boolean) {
   const t = (d.progress = d.age / d.length)
   d.strength = smooth(t, 0, 0.27) * (1 - smooth(t, 0.59, 1))
   const slow = smooth(t, 0, 0.115) * (1 - smooth(t, 0.54, 0.94))
-  d.rate = 1 - (d.kind === 'jump' ? 0.63 : 0.83) * slow
+  d.rate = 1 - (d.kind === 'escape' ? 0.24 : d.kind === 'jump' ? 0.63 : 0.83) * slow
   return delta * d.rate
 }
 
@@ -63,8 +63,10 @@ export function composeShot(position: Vector3, look: Vector3, p: Vector3, yaw: n
   if (!k) return
   const air = d.kind === 'jump',
     drop = d.kind === 'drop'
-  const sweep = d.side * k * (air ? 0.65 + 1.23 * t : 0.86 + 1.03 * t)
-  const zoom = air ? 6.75 : drop ? 10.2 : d.subject ? 9.4 : 8
+  const impact = d.kind === 'wall' || d.kind === 'traffic'
+  // Start broadside and open out towards the chase view during recovery.
+  const sweep = impact ? d.side*k*(1.51-.56*smooth(t,.32,.85)) : d.side * k * (d.kind === 'escape' ? 0.48 : air ? 0.65 + 1.23 * t : 0.86 + 1.03 * t)
+  const zoom = impact ? (d.subject ? 8.5 : 6.9) + smooth(t,.36,.92)*1.6 : air ? 6.75 : drop ? 10.2 : d.subject ? 9.4 : 8
   const dist = MathUtils.lerp(
     Math.hypot(position.x - p.x, position.z - p.z),
     zoom + (innerWidth < innerHeight ? 3 : 0),
@@ -75,7 +77,8 @@ export function composeShot(position: Vector3, look: Vector3, p: Vector3, yaw: n
   position.z = p.z + dist * Math.cos(bearing)
   position.y = MathUtils.lerp(
     position.y,
-    p.y + (air ? 1.6 - t * 2.6 : drop ? 4 + t * 6 : 0.63 + t * 2.1),
+    p.y +
+      (impact ? .96 + 1.72*smooth(t,.33,.92) : d.kind === 'escape' ? 3.5 + 4 * t : air ? 1.6 - t * 2.6 : drop ? 4 + t * 6 : 0.63 + t * 2.1),
     k,
   )
   focus.set(p.x, p.y + 0.78, p.z)

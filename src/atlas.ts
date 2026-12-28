@@ -1,6 +1,6 @@
 import { boroughs } from './boroughs'
 import { gps, cityStops } from './city-gps'
-import { districts, mountainLine } from './metro-map'
+import { districts, cedarLine, mountainLine } from './metro-map'
 import { ramps, avenue } from './stunts'
 import { destinations, at, highway, beacon, shore } from './geography'
 import { player } from './scene'
@@ -47,6 +47,13 @@ export function chart(page = 0) {
   c.beginPath()
   for (const p of mountainLine) c.lineTo(p.x, p.z)
   c.stroke()
+  c.save()
+  c.beginPath()
+  c.lineWidth=10
+  c.strokeStyle='#9adbbe'
+  for(const node of cedarLine)c.lineTo(node.x,node.z)
+  c.stroke()
+  c.restore()
   c.fillStyle = '#c98768'
   c.fillRect(915, -94, 40, 44)
   c.lineWidth = 22

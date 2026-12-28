@@ -1,4 +1,4 @@
-const TARGET_URL = 'http://localhost:5196/'
+const TARGET_URL = process.env.NEON_URL || 'http://127.0.0.1:5196/'
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 ;(async () => {
@@ -22,7 +22,10 @@ const assert = require('node:assert/strict')
     })
     await p.goto(TARGET_URL)
     await p.waitForSelector('#load', { state: 'detached' })
-    await p.tap('#pause')
+    // The launch deck already pauses the simulation. Wait until loading is
+    // complete before stepping the physics directly inside the page.
+    await p.waitForSelector('#displayRig canvas')
+    await p.evaluate(() => { document.querySelector('#menu').style.display = 'none' })
     const result = await p.evaluate(async (capture) => {
       const src = (n) =>
         performance.getEntriesByType('resource').find((e) => e.name.includes('/src/' + n + '.ts'))
@@ -49,7 +52,7 @@ const assert = require('node:assert/strict')
       }
       function run(name, x, z, yaw, air, boost) {
         keys.clear()
-        reset(false, 247, { x, z })
+        reset(false, 247, { x, z, altitude: name === 'port' ? 22 : undefined })
         state.yaw = yaw
         if (air) {
           state.flying = true
@@ -95,6 +98,9 @@ const assert = require('node:assert/strict')
       run('head', 80, 5, 0, false, false)
       run('glance', 117, -5, 1.29, false, false)
       run('air', 80, 5, 0, true, false)
+      // No render between reset and collision. The quay must be solid even
+      // before the waterfront has issued its first draw.
+      run('port', 758, -50, 0, true, false)
       run('ram', 80, 5, 0, false, true)
       run('guard', 80, 5, 0, false, true)
       garage.selected = 0
@@ -111,7 +117,7 @@ const assert = require('node:assert/strict')
     console.log(JSON.stringify(result.summary))
     console.log(errors)
     assert.deepEqual(errors, [])
-    const { head, glance, air, ram, guard, restored } = result.summary
+    const { head, glance, air, port, ram, guard, restored } = result.summary
     assert.deepEqual(
       head.hits.map((h) => h[1]),
       ['Glass breach', 'Shop interior'],
@@ -127,6 +133,7 @@ const assert = require('node:assert/strict')
         glance.yaw > 1.29,
     )
     assert(air.hits[0][1] === 'Tower' && air.towers === 0 && air.panes.length === 0)
+    assert(port.hits[0]?.[1] === 'Tower' && port.stress.some(([id]) => id === 'port:office'))
     assert(ram.hits[1][3] > head.hits[1][3] && ram.towers === 0)
     assert(guard.towers === 1 && guard.hits.some((h) => h[1] === 'Breakthrough'))
     assert(restored)

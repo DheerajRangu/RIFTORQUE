@@ -1,3 +1,4 @@
+import { bayAt } from './night-strip'
 import * as T from 'three'
 import { venues, walkable, trading, visitCount } from './local-life'
 import { districts, metroName, onPad } from './metro-map'
@@ -21,8 +22,41 @@ export function visiting(
     service: (index: number) => void
     ride: (index: number, u: number) => void
     arrive: () => void
+    launch: () => void
+    sail: (dt: number, input: number) => { done: boolean; text: string }
+    dock: () => void
+    lantern: () => void
+    sky: () => void
+    trail: () => void
+    freight: () => void
+    clubs: () => void
   },
 ) {
+  const drift=node('launchLantern')
+  drift.onclick=()=>{if(room&&at===7){close();callbacks.lantern()}}
+  const sky=node('launchSky')
+  sky.onclick=()=>{if(room&&at===6){close();callbacks.sky()}}
+  const trail=node('launchTrail')
+  trail.onclick=()=>{if(room&&at===5){close();callbacks.trail()}}
+  const freight = node('launchFreight')
+  freight.onclick=()=>{if(room&&at===4){close();callbacks.freight()}}
+  const join = node('joinClubs')
+  let parked = false
+  join.onclick=()=>{ if(room&&at===1){close();callbacks.clubs()} }
+  const boat = node('launchBoat')
+  let sailing = false,
+    finished = false
+  boat.onclick = () => {
+    if (at !== 2 || !room || (sailing && !finished)) return
+    clear()
+    sailing = true
+    finished = false
+    callbacks.launch()
+    controls.classList.add('riding', 'sailing')
+    node('venueName').textContent = 'Marina slalom'
+    action.hidden = boat.hidden = true
+    node('helmLeft').hidden = node('helmRight').hidden = false
+  }
   let at = -1,
     room: ReturnType<typeof buildVenue> | undefined
   let x = 0,
@@ -55,16 +89,28 @@ export function visiting(
       label.hidden = true
       return
     }
-    const title = 'Visit · ' + venues[at].name
+    parked=at===1&&!!bayAt(pos.x,pos.z)
+    const title = parked?'Street races ›':'Visit · ' + venues[at].name
     if (label.textContent !== title) label.textContent = title
     label.hidden = false
   }
   function start() {
     if (at < 0 || room || label.hidden) return
+    if(parked)return callbacks.clubs()
+    drift.hidden=at!==7
+    drift.textContent='Lantern Run · '+(garage.lanternBest[0]?garage.lanternBest[0]+' pts':'220 CR')
+    sky.hidden=at!==6
+    sky.textContent='Skyport Sprint · '+(garage.sprintTime?garage.sprintTime.toFixed(2)+' s':'300 CR')
+    trail.hidden=at!==5
+    freight.hidden=at!==4
+    join.hidden=at!==1
     clear()
     x = yaw = pitch = age = opening = stride = timer = 0
     z = 5.31
     ride = -1
+    boat.hidden = at !== 2
+    boat.textContent =
+      'Marina slalom' + (garage.marinaBest ? ' · ' + garage.marinaBest.toFixed(1) + ' s' : '  ›')
     room = buildVenue(at)
     callbacks.switchMode(true)
     node('venueName').textContent = venues[at].name
@@ -76,6 +122,10 @@ export function visiting(
   }
   function close() {
     clear()
+    if (sailing) callbacks.dock()
+    sailing = finished = false
+    boat.hidden = node('helmLeft').hidden = node('helmRight').hidden = true
+    controls.classList.remove('sailing', 'riding')
     controls.hidden = true
     room?.dispose()
     room = undefined
@@ -113,9 +163,16 @@ export function visiting(
     } else {
       callbacks.service(at)
       hint =
-        (['', '', 'Sunset check-in', '', 'Hull repaired', 'Sunrise check-in', 'Systems restored', ''][
-          at
-        ] || 'Boost refilled') + bonus
+        ([
+          '',
+          '',
+          'Sunset check-in',
+          '',
+          'Hull repaired',
+          'Sunrise check-in',
+          'Systems restored',
+          '',
+        ][at] || 'Boost refilled') + bonus
     }
   }
   label.onclick = start
@@ -164,7 +221,10 @@ export function visiting(
   }
   function key(code: string) {
     if (code === 'Escape') close()
-    else if (code === 'KeyE' || code === 'Enter') use()
+    else if (sailing) {
+      if (finished && code === 'Enter') boat.click()
+      else keys.add(code)
+    } else if (code === 'KeyE' || code === 'Enter') use()
     else keys.add(code)
   }
   function update(dt: number) {
@@ -176,6 +236,19 @@ export function visiting(
     const status = node('visitStatus')
     const set = (e: HTMLElement, text: string) => {
       if (e.textContent !== text) e.textContent = text
+    }
+    if (sailing) {
+      const result = callbacks.sail(dt, Number(keys.has('KeyD')) - Number(keys.has('KeyA')))
+      finished = result.done
+      set(status, result.text)
+      set(
+        node('venueArea'),
+        finished ? 'Royal Marina · Finish' : 'Royal Marina · Clear 4 for credits',
+      )
+      node('helmLeft').hidden = node('helmRight').hidden = finished
+      boat.hidden = !finished
+      if (finished) set(boat, 'Race again')
+      return
     }
     const badge =
       (garage.visits & (1 << at) ? '✓  ' : '') +

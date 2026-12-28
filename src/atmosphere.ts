@@ -29,9 +29,11 @@ float vapour(vec3 p){
 vec3 weatherSky(vec3 d,vec3 sky){
  float above=smoothstep(.045,.20,d.y);
  if(above<.002)return sky;
- vec3 toSun=normalize(vec3(.54,.067+conditions.x*.47,-1.));
+ vec3 toSun=solarAxis;
  float sun=max(0.,dot(d,toSun));
- float scatter=pow(sun,32.)*conditions.y*(1.-conditions.z);
+ float clear=(1.-conditions.z)*(1.-conditions.w);
+ float scatter=pow(sun,32.)*conditions.y*clear;
+ sky+=vec3(.96,.86,.69)*conditions.x*clear*(.17*pow(sun,19.)+.42*pow(sun,228.)+smoothstep(.99991,.99998,sun));
  vec3 c=sky+vec3(.16,.064,.013)*scatter;
  // Thin lower scud casts moving shadows even on the mobile preset.
  vec3 low=(cameraPosition+d*((368.-cameraPosition.y)/max(.075,d.y))+vec3(13.,.09,4.5)*windTime)*.005;

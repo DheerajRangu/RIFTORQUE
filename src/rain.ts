@@ -1,4 +1,6 @@
-import { covered, brokenSpans } from './blocks'
+import { roofY } from './covered-road'
+import { shelter, arcades } from './kasumi-station'
+import { covered, brokenSpans, lane, underCanopy } from './blocks'
 import { weather, air, compatible } from './forecast'
 import { mobile } from './mobile'
 import * as T from 'three'
@@ -38,25 +40,50 @@ export function precipitation(scene: T.Scene, cam: T.PerspectiveCamera) {
         precipitation,
         time,
         motion,
+        arcades,
         roofMap: { value: roofMap },
         origin: { value: origin },
         outside,
       },
       transparent: true,
       depthWrite: false,
-      vertexShader: `uniform sampler2D roofMap;uniform vec2 origin;uniform float outside;attribute float seed; uniform float time,windTime,precipitation;uniform vec3 motion; varying float opacity;
+      vertexShader: shelter + `uniform sampler2D roofMap;uniform vec2 origin;uniform float outside;attribute float seed; uniform float time,precipitation;uniform vec2 rainWind,rainDrift;uniform vec3 motion; varying float opacity;
+    uniform vec4 conditions;uniform float flash;varying vec3 lightTint;
     void main(){
       float r=fract(seed),tip=floor(seed);
       vec3 region=vec3(42.,24.,42.);
-      vec3 offset=vec3(windTime*1.9+sin(time*.93+position.y*4.),-time*(16.+r*10.),windTime*.56);
+      float fall=16.+r*10.;
+      float phase=time*.93+position.y*4.;
+      vec3 offset=vec3(rainDrift.x+sin(phase),-time*fall,rainDrift.y);
       vec3 relative=mod(position*region+offset-cameraPosition+region*.5,region)-region*.5;
       opacity=(.12+.45*r)*precipitation*(1.-smoothstep(9.,22.,length(relative)))*smoothstep(.65,3.5,length(relative))*(1.-.89*tip);
       vec3 world=cameraPosition+relative;
-      if(outside>.5 && world.y<7.) opacity*=1.-texture2D(roofMap,(world.xz-origin)/64.).r;
-      vec3 streak=vec3(-.062,.21+.28*r,-.022)+motion*.009;
+      if(outside>.5 && world.y<10.) {
+        float height=texture2D(roofMap,(world.xz-origin)/64.).r*10.;
+        if(height>0. && world.y<height) opacity=0.;
+        if(world.y<4.97-.17*(world.x+14.34)) opacity*=1.-coveredFootpath(world.xz);
+        if(world.y<3.14 && abs(abs(world.x)-14.)<1.39 && abs(world.z-18.47)<2.5) opacity=0.;
+      }
+      // Drops stand out near working lamps. Compute per endpoint and
+      // leave the fragment shader cheap even in a downpour.
+      float scatter=0.;
+      if(outside>.5 && world.y<9.){
+        vec2 g=abs(mod(world.xz+80.,160.)-80.);
+        float along=max(g.x,g.y);
+        float gap=min(abs(along-38.),abs(along-66.));
+        if(abs(world.z+38.)<10. && abs(world.x)<16.)gap=28.;
+        vec2 offset=vec2(min(g.x,g.y)-9.1,gap);
+        scatter=exp(-dot(offset,offset)*.073)*(1.-conditions.x*.7);
+      }
+      lightTint=mix(vec3(.41,.57,.78),vec3(.92,.95,1.),conditions.x)+vec3(.58,.46,.27)*scatter+flash;
+      opacity*=.83+.24*conditions.x+1.12*scatter;
+      vec3 velocity=vec3(rainWind.x+.93*cos(phase),-fall,rainWind.y);
+      vec3 streak=(motion-velocity)*(.009+.011*r);
       gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+relative+tip*streak,1.);
     }`,
-      fragmentShader: `varying float opacity;void main(){gl_FragColor=vec4(.78,.88,.97,opacity);}`,
+      fragmentShader: `varying float opacity;varying vec3 lightTint;
+      void main(){gl_FragColor=vec4(lightTint,opacity);}
+      `,
     }),
   )
   rain.frustumCulled = false
@@ -118,7 +145,11 @@ export function precipitation(scene: T.Scene, cam: T.PerspectiveCamera) {
         origin.set(x, z)
         revision = brokenSpans.size
         for (let j = 0; j < 64; j++)
-          for (let i = 0; i < 64; i++) roofs[j * 64 + i] = covered(x + i + 0.5, z + j + 0.5) ? 255 : 0
+          for (let i = 0; i < 64; i++) {
+            const px=x+i+.5,pz=z+j+.5
+            const height=underCanopy(px,pz)?roofY(lane(px)):covered(px,pz)?7:0
+            roofs[j*64+i]=Math.round(height*25.5)
+          }
         roofMap.needsUpdate = true
       }
     }

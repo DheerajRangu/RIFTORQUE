@@ -12,7 +12,8 @@ import {
   pool,
 } from '../src/forecast.ts'
 assert.equal(skies.length, 13)
-assert.equal(quick.length, 8)
+assert.equal(quick.length, 10)
+assert.deepEqual(quick.slice(-2), ['Golden Evening','Wet Dusk'])
 const outputs = []
 for (let fps of [30, 60, 90]) {
   Object.assign(air, preset(0), { standing: 0, coat: 0 })
@@ -39,7 +40,7 @@ assert.notEqual(pool(0, 0), pool(2, 2))
 advanceWeather(0.01, 0, false, true)
 assert.equal(contactGrip(60, 30, 12, 0), 1)
 console.log(
-  'PASS 13 presets, 8 quick settings, 15 world rules, wet/dry, 30/60/90Hz, cover, grip and scored lock',
+  'PASS 13 presets, 10 quick settings, 15 world rules, wet/dry, 30/60/90Hz, cover, grip and scored lock',
 )
 
 const saved = new Map()
@@ -66,3 +67,10 @@ for (const mode of [0,1,2]) {
 }
 assert(distances[0]<distances[1]&&distances[1]<distances[2])
 console.log('Straight-line braking estimate at 35 m/s',distances)
+const {deviceHour,advanceHour}=await import('../src/forecast.ts')
+assert.equal(deviceHour(new Date(2026,1,4,18,30,0)),18.5)
+assert.equal(advanceHour(23,15,2),0)
+assert.equal(advanceHour(18,360,2),18)
+assert.equal(advanceHour(18.5,600,3),18.5)
+selectWeather({...preset(12),clock:1})
+assert.equal((await import('../src/forecast.ts?clock')).weather.clock,1)

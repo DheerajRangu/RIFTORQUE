@@ -1,0 +1,72 @@
+const { chromium }=require('playwright'),assert=require('node:assert/strict')
+const dir=process.env.INSTANT_DIR || require('node:path').resolve('City-Update/Instant')+'/'
+;(async()=>{
+ const b=await chromium.launch({channel:'chrome',headless:false})
+ try{
+ const offline=!!process.env.OFFLINE
+ const p=await b.newPage({viewport:offline?{width:915,height:412}:{width:1280,height:720},hasTouch:true,isMobile:offline})
+ const err=[]
+ p.on('pageerror',e=>err.push(String(e)))
+ p.on('console',m=>{if(m.type()==='error')err.push(m.text().slice(0,120))})
+ const snap=name=>process.env.CAPTURE && p.screenshot({path:dir+(offline?'mobile-':'')+name+'.jpg',quality:94})
+ const tap=id=>p.locator('#'+id).tap({timeout:5000})
+ if(offline)await p.context().setOffline(true)
+ await p.goto(offline?'file://'+dir+'android.html':process.env.NEON_URL||'http://127.0.0.1:5196/')
+ await p.waitForSelector('#displayRig canvas',{timeout:60000})
+ await tap('resume')
+ if(!offline)await p.evaluate(async()=>{
+ const src=n=>performance.getEntriesByType('resource').find(e=>e.name.includes('/src/'+n+'.ts'))?.name||'/src/'+n+'.ts'
+ const {heat}=await import(src('pursuit'))
+ const {player}=await import(src('scene'))
+ const {state}=await import(src('drive'))
+ heat.mission=5
+ window.check=()=>[...player.root.position.toArray(),state.speed,state.damage]
+ })
+ await p.keyboard.down('w')
+ if(offline) {
+   await p.waitForTimeout(850)
+   await p.keyboard.press('f')
+   await p.keyboard.down('e')
+   await p.waitForTimeout(6200)
+   await p.keyboard.up('e')
+ } else await p.waitForTimeout(7200)
+ await p.keyboard.up('w')
+ await tap('pause')
+ await snap('pause')
+ console.log('checks',err,await p.locator('#instantOpen').isVisible())
+ const before=offline?[]:await p.evaluate(()=>window.check())
+ await tap('instantOpen')
+ await p.waitForTimeout(450)
+ await tap('instantPlay')
+ await tap('instantHalf')
+ console.log('time',await p.locator('#instantTime').textContent(),await p.locator('#instantSpeed').textContent())
+ const span=await p.locator('#instantSeek').evaluate(s=>Number(s.max))
+ assert(span>500 && span<=6000)
+ const sample=async fraction=>{
+ await p.locator('#instantSeek').evaluate((s,n)=>{s.value=Number(s.max)*n;s.dispatchEvent(new Event('input'))},fraction)
+ await p.waitForTimeout(250)
+ await snap(fraction>.5?'late':'early')
+ return p.locator('#instantScreen').evaluate(c=>[c.width,c.height,c.toDataURL().slice(-5000)])
+ }
+ const a=await sample(.16),z=await sample(.88)
+ assert(a[0]>100 && a[2]!==z[2])
+ if(!offline)assert.deepEqual(await p.evaluate(()=>window.check()),before)
+ await tap('instantPlay')
+ await p.waitForTimeout(1900)
+ assert.equal(await p.locator('#instantPlay').textContent(),'Replay')
+ await tap('instantBack')
+ assert(await p.locator('#menu').isVisible())
+ await tap('resume')
+ await p.waitForTimeout(450)
+ await p.keyboard.press('i')
+ await p.waitForSelector('#instant[open]',{timeout:4000})
+ await tap('instantReturn')
+ await p.waitForTimeout(300)
+ assert(!await p.locator('#menu').isVisible())
+ await tap('pause');await tap('deckPrefs');await tap('instantSetting')
+ assert.equal(await p.locator('#instantSetting').getAttribute('aria-pressed'),'false')
+ assert(await p.locator('#instantOpen').isHidden())
+ console.log('OK',a.slice(0,2),err)
+ assert(!err.length)
+ }finally{await b.close()}
+})().catch(e=>{console.error(e);process.exitCode=1})

@@ -4,14 +4,16 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { basic, glow, canvas, texture } from './car'
 
 // Fixed pieces with the same finish share one draw call.
-export function batch(group: T.Group) {
+export function batch(group: T.Group, indexed = false) {
   const parts = new Map<T.Material, T.BufferGeometry[]>()
   for (const o of [...group.children]) {
     if (!(o instanceof T.Mesh) || Array.isArray(o.material) || o.material.transparent) continue
     o.updateMatrix()
-    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()
+    const g = o.geometry.index && !indexed ? o.geometry.toNonIndexed() : o.geometry.clone()
+    // Preserve the loft's shared vertices so a dent does not facet the undamaged paint.
+    if (indexed && !g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i))
     g.applyMatrix4(o.matrix)
-    g.deleteAttribute('uv')
+    if (!(o.material instanceof T.MeshStandardMaterial && o.material.bumpMap)) g.deleteAttribute('uv')
     g.deleteAttribute('tangent')
     if (!g.attributes.normal) g.computeVertexNormals()
     if (!parts.has(o.material)) parts.set(o.material, [])
@@ -175,7 +177,8 @@ export function kestrel() {
     0.36,
   )
   box(trim, 0, 0.94, 2.53, 2.118, 0.025, 0.099, 0.01)
-  box(air, 0, 0.676, 2.482, 2.044, 0.356, 0.121, 0.058)
+  // Subdivide across the width so a corner hit cannot push the entire grille through the lamps.
+  mesh(new T.BoxGeometry(2.044, .356, .121, 24, 5, 1), air, 0, .676, 2.482)
   // Local pivots keep loose parts spinning around their own centre of mass.
   const fittings: T.Group[] = []
   function fitting(x: number, y: number, z: number) {
@@ -188,8 +191,8 @@ export function kestrel() {
   const bumper = fitting(0, 0.39, 2.45)
   box(paint, 0, 0.051, 0.026, 2.08, 0.104, 0.118, 0.032, bumper)
   box(trim, 0, -0.054, -0.017, 1.95, 0.164, 0.18, 0.072, bumper)
-  box(air, 0, 0.63, 2.529, 0.576, 0.221, 0.059, 0.03)
-  box(alloy, 0, 0.64, 2.556, 0.42, 0.148, 0.02, 0.009)
+  mesh(new T.BoxGeometry(.576, .221, .059, 10, 4, 1), air, 0, .63, 2.529)
+  mesh(new T.BoxGeometry(.42, .148, .02, 8, 3, 1), alloy, 0, .64, 2.556)
   for (let i = -3; i <= 3; i++) box(trim, i * 0.094, 0.791, 2.549, 0.055, 0.021, 0.012)
   for (const side of [-1, 1]) {
     box(air, side * 0.784, 0.325, 2.5, 0.411, 0.186, 0.101, 0.045)
@@ -204,6 +207,16 @@ export function kestrel() {
     box(trim, side * 0.385, 0.626, 2.542, 0.142, 0.204, 0.021)
     for (let i = 0; i < 4; i++) box(air, side * 0.382, 0.555 + i * 0.047, 2.557, 0.149, 0.028, 0.012)
     box(led, side * 0.363, 0.429, 2.541, 0.174, 0.021, 0.016)
+  }
+  // Recessed diffuser strakes with replaceable alloy skid edges.
+  for (const side of [-1,1]) {
+    for (let j=0;j<4;j++) {
+      const u=side*(.082+j*.134)
+      box(trim,u,.173,2.31,.024,.182,.61).rotation.x=-.19
+      box(alloy,u,.098,2.423,.027,.012,.358).rotation.x=-.19
+    }
+    for (const y of [.584,.696])
+      box(alloy,side*.189,y,2.571,.016,.016,.012)
   }
   // Under-cut spoiler, finned heat outlets and bolted exhaust surrounds.
   // All pieces participate in the same shell damage and batching pass.
@@ -225,17 +238,28 @@ export function kestrel() {
           2.586,
         ).rotation.x = Math.PI / 2
       }
-    box(led, k * 0.733, 0.833, 2.563, 0.516, 0.018, 0.017, 0.006)
-    box(core, k * 0.737, 0.833, 2.572, 0.486, 0.006, 0.009)
+    const arc = [
+      [k*.07,.81,2.56],[k*.4,.813,2.566],[k*.66,.842,2.57],
+      [k*.976,.841,2.571],[k*1.018,.789,2.56],[k*.979,.57,2.562],
+      [k*.91,.528,2.569],[k*.715,.505,2.568]
+    ]
+    spline(led,.017,arc)
+    spline(core,.005,arc.map(([x,y,z])=>[x,y,z+.016]))
+    // Return lip wraps under the lamp and blends into the rear haunch.
+    spline(paint,.046,[[k*.48,.45,2.48],[k*.939,.472,2.498],
+      [k*1.042,.529,2.484],[k*1.067,.79,2.458],[k*1.038,.87,2.358]])
+    spline(alloy,.012,[[k*.07,.204,2.599],[k*.424,.208,2.599],
+      [k*.615,.222,2.58],[k*.94,.224,2.543]])
   }
   box(trim, 0, 1.062, 2.312, 2.09, 0.044, 0.263, 0.019).rotation.x = -0.093
   box(paint, 0, 1.083, 2.397, 2.083, 0.028, 0.091, 0.01).rotation.x = -0.093
   box(led, 0, 1.05, 2.449, 0.59, 0.019, 0.014, 0.006)
-  const headlight = basic('#d4ffff')
-  box(air, 0, 0.297, -2.511, 1.49, 0.178, 0.134, 0.058)
-  box(trim, 0, 0, 0, 1.936, 0.059, 0.328, 0.012, fitting(0, 0.147, -2.435))
+  const headlamps = [basic('#d4ffff'), basic('#d4ffff')]
+  const nose=fitting(0,.147,-2.435)
+  mesh(new T.BoxGeometry(1.49, .178, .134, 18, 4, 1), air, 0, .15, -.076,nose)
+  box(trim, 0, 0, 0, 1.936, 0.059, 0.328, 0.012, nose)
   for (let j = -5; j <= 5; j++)
-    box(trim, j * 0.122, 0.3, -2.582, 0.021, 0.124, 0.038).rotation.z = j * 0.047
+    box(trim, j * 0.122, .153, -.147, 0.021, 0.124, 0.038, .009, nose).rotation.z = j * 0.047
   for (const side of [-1, 1]) {
     const points = [
       [0.34, 0.475, -2.5],
@@ -249,26 +273,100 @@ export function kestrel() {
       points.map(([x, y, z]) => [x * side, y, z]),
     )
     spline(
-      headlight,
+      headlamps[side < 0 ? 0 : 1],
       0.018,
       points.map(([x, y, z]) => [x * side, y + 0.03, z - 0.057]),
     )
     spline(
-      blue,
+      headlamps[side < 0 ? 0 : 1],
       0.01,
       points.map(([x, y, z]) => [x * side, y - 0.009, z - 0.064]),
     )
+    // Three recessed projectors per side share the damage-aware lamp circuit.
+    for(let i=0;i<3;i++){
+      const x=side*(.433+i*.096), z=-2.55+.016*i, y=.453+.005*i
+      mesh(new T.TorusGeometry(.031,.005,6,18),alloy,x,y,z)
+      mesh(new T.SphereGeometry(.022,12,8),headlamps[side<0?0:1],x,y,z)
+    }
     spline(trim, 0.021, [
       [side * 0.46, 0.556, -2.399],
       [side * 0.62, 0.755, -1.543],
       [side * 0.73, 0.802, -1.246],
     ])
-    box(trim, side * 0.824, 0.284, -2.38, 0.259, 0.136, 0.236, 0.025).rotation.y = -side * 0.49
-    box(lime, side * 0.796, 0.182, -2.53, 0.262, 0.015, 0.038)
+    box(trim, side * 0.824, .137, .055, 0.259, 0.136, 0.236, 0.025, nose).rotation.y = -side * 0.49
+    box(lime, side * 0.796, .035, -.095, 0.262, 0.015, 0.038, .006, nose)
     for (let i = 0; i < 5; i++)
       box(trim, side * 0.737, 0.76 - i * 0.009, -1.46 - i * 0.067, 0.179, 0.019, 0.04).rotation.x = -0.1
   }
   const signals = [basic('#321c0c'), basic('#321c0c')]
+  const calipers: T.Mesh[] = []
+  const ceramic = new T.MeshStandardMaterial({color:'#ee481d', roughness:.32,metalness:.28})
+  const milled = new T.MeshStandardMaterial({color:'#e6ded2',roughness:.22,metalness:.65})
+  const brakeHeat = {value:0}
+  let previousSpeed = 0
+  const rotor = new T.MeshStandardMaterial({color:'#818386',roughness:.47,metalness:.52})
+  // Wheel batching bakes the disc axis along X. Machine the swept annulus in local metres.
+  rotor.onBeforeCompile = shader => {
+    shader.uniforms.brakeHeat = brakeHeat
+    shader.vertexShader = 'varying vec2 disc;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\n disc=position.yz;')
+    shader.fragmentShader = 'uniform float brakeHeat; varying vec2 disc;\n'+shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        float radius=length(disc);
+        float track=smoothstep(.132,.15,radius)*(1.-smoothstep(.221,.236,radius));
+        float grooves=sin(radius*1570.)*(1.-smoothstep(.001,.004,fwidth(radius)));
+        float slot=abs(sin(6.*atan(disc.y,disc.x)+radius*11.));
+        float edge=max(.025,fwidth(slot));
+        float swept=track*smoothstep(.015,.015+edge,slot);
+        diffuseColor.rgb*=.48+swept*(.65+.16*grooves);
+        roughnessFactor-=swept*(.18+.05*grooves);
+        float hot=smoothstep(.24,1.,brakeHeat)*swept*(.79+.21*grooves);
+        totalEmissiveRadiance+=vec3(2.8*hot,.48*hot*hot,.033*hot*hot*hot);
+      `)
+  }
+
+  // Revolve the shoulders and remap the tread to axial distance so the
+  // existing grooves keep their width through the sidewall transition.
+  const profile = [[.283,-.18],[.319,-.187],[.35,-.18],[.368,-.159],
+    [.373,-.127],[.373,.127],[.368,.159],[.35,.18],[.319,.187],[.283,.18]]
+  const tyre = new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),56)
+  for(let i=0;i<tyre.attributes.uv.count;i++)
+    tyre.attributes.uv.setY(i,.5+profile[i%profile.length][1]/.374)
+  tyre.rotateZ(Math.PI/2)
+  const tread = canvas(1024,256)
+  tread.fillStyle='#c8c8c8'
+  tread.fillRect(0,0,1024,256)
+  for (let i=-1;i<=64;i++) for (const hand of [-1,1]) {
+    tread.strokeStyle='#242424'
+    tread.lineWidth=i%2?3:4
+    tread.beginPath()
+    tread.moveTo(i*16,128+hand*14)
+    tread.lineTo(i*16+7,128+hand*75)
+    tread.lineTo(i*16-4,128+hand*128)
+    tread.stroke()
+  }
+  const compound = rubber.clone()
+  compound.bumpMap=new T.CanvasTexture(tread.canvas)
+  compound.bumpMap.wrapS=T.RepeatWrapping
+  compound.bumpMap.anisotropy=4
+  compound.bumpScale=.0035
+  // The moulded lettering follows the rubber, including a deflating sidewall.
+  const stamp = canvas(512,512)
+  stamp.translate(256,256)
+  stamp.textAlign='center'
+  stamp.fillStyle='#75787a'
+  for (const [i,text] of ['R I F T O R Q U E','ZR  21','S P O R T   R','XL  104'].entries()) {
+    stamp.save()
+    stamp.rotate(i*Math.PI/2-text.length*.039)
+    stamp.font='900 17px sans-serif'
+    for(const c of text){
+      stamp.fillText(c,0,-232)
+      stamp.rotate(.078)
+    }
+    stamp.restore()
+  }
+  const stampMat=new T.MeshBasicMaterial({map:texture(stamp),transparent:true,depthWrite:false})
+  const stampGeo=[-1,1].map(s=>new T.RingGeometry(.311,.344,64).rotateY(s*Math.PI/2))
   const wheels: T.Group[] = [],
     wings: T.Group[] = [],
     thrusters: T.Sprite[] = [],
@@ -296,7 +394,46 @@ export function kestrel() {
       [s * 0.59, 1.18, 0.465],
       [s * 0.64, 0.932, 1.61],
     ])
-    spline(lime, 0.016, [
+    // Shoulder blade, rocker and a return border around the recessed intake.
+    spline(paint, .036, [
+      [s*.998,.653,-1.04],[s*.928,.684,-.49],[s*.922,.689,.02],
+      [s*.982,.746,.48],[s*1.061,.813,.945],
+    ])
+    spline(trim,.018,[[s*1.029,.344,.31],[s*1.048,.575,.394],[s*1.053,.735,.57],[s*1.056,.744,.941]])
+    spline(trim,.038,[[s*1.069,.185,-1.09],[s*.992,.173,-.48],[s*.997,.182,.42],[s*1.115,.253,1.083]])
+    box(trim,s*.867,.792,-.291,.036,.049,1.12,.012).rotation.y=-s*.064
+    // Wheel-arch lips follow suspension clearance, with a recessed liner.
+    for(const hub of [-1.47,1.53]){
+      const arc=Array.from({length:11},(_,i)=>{
+        const a=i*Math.PI/10
+        return [s*(hub>0?1.13:1.066),.344+.446*Math.sin(a),hub+.45*Math.cos(a)]
+      })
+      // Sweep a continuous wheel housing from the arch lip into the shoulder.
+      const verts:number[]=[], triangles:number[]=[]
+      for(let i=0;i<=24;i++){
+        const a=i*Math.PI/24, ny=Math.sin(a), nz=Math.cos(a)
+        const outer=hub>0?1.13:1.066
+        for(let j=0;j<=5;j++){
+          const t=j/5
+          const x=outer+.011-.225*t*t
+          const radius=.445+.125*t-.205*t*t*t
+          verts.push(s*x,.344+ny*radius,hub+nz*radius)
+          if(i && j){
+            const k=i*6+j
+            if(s>0) triangles.push(k-7,k-1,k,k-7,k,k-6)
+            else triangles.push(k-7,k,k-1,k-7,k-6,k)
+          }
+        }
+      }
+      const housing=new T.BufferGeometry()
+      housing.setAttribute('position',new T.Float32BufferAttribute(verts,3))
+      housing.setIndex(triangles)
+      housing.computeVertexNormals()
+      mesh(housing,paint)
+      spline(trim,.029,arc)
+      spline(paint,.016,arc.map(([x,y,z])=>[x+s*.013,y+.022,z]))
+    }
+    spline(alloy, 0.016, [
       [s * 1.01, 0.238, -1.47],
       [s * 0.987, 0.212, 0.3],
       [s * 1.054, 0.289, 1.32],
@@ -327,37 +464,63 @@ export function kestrel() {
       const wheel = new T.Group()
       wheel.position.set(s * 0.957, 0.373, z)
       root.add(wheel)
+      wheel.userData.axleZ=z
       wheels.push(wheel)
-      mesh(new T.CylinderGeometry(0.373, 0.373, 0.37, 48), rubber, 0, 0, 0, wheel).rotation.z =
-        Math.PI / 2
-      for (let j = -2; j <= 2; j++)
-        mesh(new T.TorusGeometry(0.368, 0.007, 6, 44), air, j * 0.067, 0, 0, wheel).rotation.y =
-          Math.PI / 2
-      mesh(new T.TorusGeometry(0.285, 0.022, 8, 44), alloy, s * 0.19, 0, 0, wheel).rotation.y =
-        Math.PI / 2
-      for (let i = 0; i < 7; i++)
-        box(trim, s * 0.197, 0, 0, 0.03, 0.567, 0.026, 0.008, wheel).rotation.x = (i * Math.PI) / 7
-      mesh(new T.CylinderGeometry(0.228, 0.228, 0.009, 28), alloy, s * 0.188, 0, 0, wheel).rotation.z =
-        Math.PI / 2
-      for (let i = 0; i < 7; i++)
-        box(alloy, s * 0.214, 0, 0, 0.01, 0.557, 0.009, 0.004, wheel).rotation.x =
-          (i * Math.PI) / 7 + 0.044
-      mesh(new T.CylinderGeometry(0.061, 0.061, 0.035, 18), trim, s * 0.21, 0, 0, wheel).rotation.z =
-        Math.PI / 2
-      mesh(new T.TorusGeometry(0.046, 0.006, 6, 18), alloy, s * 0.231, 0, 0, wheel).rotation.y =
-        Math.PI / 2
-      for (let j = 0; j < 28; j++) {
-        const a = (j * Math.PI) / 14
-        mesh(
-          new T.BoxGeometry(0.284, 0.008, 0.012),
-          air,
-          0,
-          0.373 * Math.cos(a),
-          0.373 * Math.sin(a),
-          wheel,
-        ).rotation.set(a, 0.26, 0, 'XYZ')
+      const letters=mesh(stampGeo[s>0?1:0],stampMat,0,0,0,wheel)
+      letters.position.x=s*.189
+      letters.userData.rubber=true
+      mesh(tyre,compound,0,0,0,wheel)
+      function ring(m:T.Material,r:number,t:number,x:number) {
+        mesh(new T.TorusGeometry(r,t,6,52),m,s*x,0,0,wheel).rotation.y=Math.PI/2
       }
+      function disk(m:T.Material,r:number,x:number,depth:number) {
+        mesh(new T.CylinderGeometry(r,r,depth,44),m,s*x,0,0,wheel).rotation.z=Math.PI/2
+      }
+      for (let j=-2;j<=2;j++) ring(air,.369,.006,j*.06)
+      ring(compound,.336,.002,.185)
+      ring(compound,.315,.002,.187)
+      disk(trim,.294,.127,.056)
+      disk(rotor,.237,.161,.011)
+      disk(trim,.116,.177,.024)
+      ring(alloy,.283,.017,.18)
+      ring(milled,.291,.004,.197)
+      ring(alloy,.228,.002,.166)
+      for(let j=0;j<18;j++) for(let k=0;k<3;k++){
+        const a=j*Math.PI/9+.065*k,r=.165+.024*k
+        mesh(new T.CircleGeometry(.006,6),trim,s*.167,r*Math.cos(a),r*Math.sin(a),wheel)
+          .rotation.y=s*Math.PI/2
+      }
+      // Forked spokes, milled outer edges and recessed hex hardware.
+      for(let j=0;j<5;j++){
+        const a=j*Math.PI*.4
+        for(const hand of [-1,1]){
+          const b=a+hand*.19
+          const y=.28*Math.cos(b),z=.28*Math.sin(b)
+          const u=.05*Math.cos(a),v=.05*Math.sin(a)
+          const angle=Math.atan2(z-v,y-u),len=Math.hypot(y-u,z-v)
+          box(alloy,s*.216,(y+u)/2,(z+v)/2,.037,len,.031,.006,wheel).rotation.x=angle
+          mesh(new T.BoxGeometry(.003,len,.012),milled,s*.235,(y+u)/2,(z+v)/2,wheel).rotation.x=angle
+        }
+        mesh(new T.CylinderGeometry(.012,.012,.014,6),milled,s*.243,
+          .059*Math.cos(a),.059*Math.sin(a),wheel).rotation.z=Math.PI/2
+      }
+      disk(trim,.082,.219,.038)
+      ring(milled,.036,.004,.239)
+      disk(ceramic,.023,.24,.005)
+      const caliper=box(ceramic,s*.957,.373,z,.035,.19,.083,.014,root)
+      // Curve the caliper around the outer track of the disc.
+      const vertices=caliper.geometry.attributes.position
+      for(let n=0;n<vertices.count;n++){
+        const angle=vertices.getY(n)/.193,r=.193+(z<0 ? 1 : -1)*vertices.getZ(n)
+        vertices.setXYZ(n,vertices.getX(n),r*Math.sin(angle),(z<0 ? 1 : -1)*r*Math.cos(angle))
+      }
+      caliper.geometry.computeVertexNormals()
+      caliper.geometry.translate(s*.187,0,0)
+      calipers.push(caliper)
       batch(wheel)
+      for (const part of wheel.children)
+        if (part instanceof T.Mesh && (part.material === compound || part.material === air))
+          part.userData.rubber = true
     }
     const blinker = signals[s > 0 ? 1 : 0]
     box(blinker, s * 0.766, 0.834, 2.553, 0.496, 0.031, 0.029, 0.01)
@@ -492,13 +655,43 @@ export function kestrel() {
     thrusters.push(jet)
     body.add(jet)
   }
-  for (let j = 0; j < 7; j++) {
-    const t = j / 7
-    box(trim, 0, 1.17 - t * 0.213, 0.97 + t * 0.79, 1.12 + t * 0.17, 0.026, 0.082, 0.008).rotation.x =
-      0.21
+  // Twin intake plenums under a smoked polycarbonate rear hatch.
+  // Everything except the cover is merged into the deformable shell.
+  const deckY=(z:number)=>1.195-(z-.94)*.276
+  const deckPart=(m:T.Material,x:number,z:number,w:number,h:number,d:number,rise=0)=>
+    box(m,x,deckY(z)+rise,z,w,h,d,.008).rotation.x=.269
+  deckPart(trim,0,1.39,.98,.022,.921)
+  deckPart(air,0,1.39,.208,.032,.879,.008)
+  for(const side of [-1,1]){
+    deckPart(paint,side*.306,1.39,.195,.049,.712,.025)
+    deckPart(alloy,side*.386,1.39,.014,.015,.652,.055)
+    deckPart(trim,side*.47,1.39,.067,.055,.931,.029)
+    for(let k=0;k<6;k++){
+      const z=1.105+k*.113
+      // Bent alloy runners keep a small air gap beneath the glass.
+      const runner = new T.CatmullRomCurve3([
+        new T.Vector3(side*.025,deckY(z)+.02,z),
+        new T.Vector3(side*.073,deckY(z)+.049,z),
+        new T.Vector3(side*.165,deckY(z)+.049,z+.016),
+        new T.Vector3(side*.228,deckY(z)+.017,z+.019),
+      ])
+      mesh(new T.TubeGeometry(runner,9,.021,7),alloy,0,0,0)
+      deckPart(trim,side*.166,z+.015,.019,.044,.048,.048)
+      deckPart(trim,side*.294,z,.116,.012,.027,.051)
+    }
+    for(const z of [1.04,1.72])
+      deckPart(alloy,side*.47,z,.032,.015,.026,.064)
   }
+  const canopy = new T.MeshPhysicalMaterial({
+    color:0x405466,roughness:.15,metalness:.31,clearcoat:1,
+    transparent:true,opacity:.38,depthWrite:false
+  })
+  // Crash deformation runs in shell space, including the transparent hatch.
+  mesh(new T.PlaneGeometry(.914,.93,10,12)
+    .rotateX(-Math.PI/2+.269).translate(0,deckY(1.39)+.074,1.39),canopy)
+  for(const z of [1,1.79]) deckPart(trim,0,z,.99,.032,.054,.064)
   box(led, 0, 1.193, 0.943, 0.62, 0.021, 0.04, 0.006)
-  batch(shell)
+  batch(shell, true)
   const badge = canvas(480, 150)
   badge.fillStyle = '#eee6c9'
   badge.fillRect(0, 0, 480, 150)
@@ -509,14 +702,10 @@ export function kestrel() {
   badge.font = '900 98px monospace'
   badge.textAlign = 'center'
   badge.fillStyle = '#0b1014'
-  badge.fillText('NC·017', 268, 109)
+  badge.fillText('RT·017', 268, 109)
   mesh(
-    new T.PlaneGeometry(0.401, 0.139),
+    new T.PlaneGeometry(0.401, 0.139, 8, 3).translate(0, 0.639, 2.57),
     new T.MeshBasicMaterial({ map: texture(badge) }),
-    0,
-    0.639,
-    2.57,
-    body,
   )
   // Active aerofoil pivots into the airflow while braking and stows before flight.
   const aero = new T.Group(),
@@ -535,6 +724,11 @@ export function kestrel() {
   batch(foil)
   batch(aero)
   const wingPaint = paint.clone()
+  // Shell paint reads per-vertex damage. Removable and rotating parts do not.
+  for (const group of [...fittings, ...calipers])
+    group.traverse((o) => {
+      if (o instanceof T.Mesh && o.material === paint) o.material = wingPaint
+    })
   for (const wing of wings)
     for (const piece of wing.children)
       if (piece instanceof T.Mesh && piece.material === paint) piece.material = wingPaint
@@ -544,7 +738,9 @@ export function kestrel() {
     root,
     body,
     shell,
-    fittings,
+    fittings, lamps, headlamps, aero, signals, led, calipers, thrusters,
+    windowMat, wingPaint,
+    resetBrakes(){ previousSpeed=brakeHeat.value=0 },
     paint,
     pose(
       speed: number,
@@ -554,12 +750,19 @@ export function kestrel() {
       t: number,
       dt: number,
       brake = false,
+      rearSlip = 0,
     ) {
+      // Integrate lost kinetic energy only while the driver applies the brakes.
+      const forward=Math.max(0,speed)
+      const work=brake && lift<.05 ? Math.max(0,previousSpeed**2-forward**2) : 0
+      brakeHeat.value=Math.min(1,brakeHeat.value*Math.exp(-dt*(.079+.002*forward))+
+        Math.min(work,dt*55*previousSpeed)/3450)
+      previousSpeed=forward
       wingPaint.color.copy(paint.color)
       const deployed = (1 - lift) * T.MathUtils.smoothstep(speed, 18, 36)
-      aero.position.y = T.MathUtils.damp(aero.position.y, 0.765 + 0.445 * deployed, 6, dt)
+      aero.position.y = T.MathUtils.damp(aero.position.y, body.userData.concept ? 1.15 + .15 * deployed : 0.765 + 0.445 * deployed, 6, dt)
       foil.rotation.x = T.MathUtils.damp(foil.rotation.x, -deployed * (brake ? 0.8 : 0.095), 9, dt)
-      aero.visible = aero.position.y > 0.865
+      aero.visible = body.userData.concept ? lift < .1 : aero.position.y > 0.865
       signals.forEach((m, i) =>
         m.color.set(
           Math.abs(steer) > 0.45 && Number(steer > 0) === i && Math.sin(t * 8) > 0
@@ -570,16 +773,25 @@ export function kestrel() {
       led.color.set(brake ? '#ff6444' : '#fa180d')
       core.color.set(brake ? '#fff3bb' : '#ff8955')
       for (const lamp of lamps) lamp.material.opacity = brake ? 0.96 : 0.38
-      wingPaint.color.copy(paint.color)
-      wheels.forEach((w) => {
+      wheels.forEach((w,i) => {
         w.position.y =
-          0.373 +
+          0.373 * (w.userData.radius ?? 1) + Math.abs(w.rotation.z) * .11 +
           Math.min(0.033, Math.abs(body.rotation.z) * 0.36) *
             Math.sign(w.position.x * body.rotation.z) *
             0.32
         w.rotation.order = 'YXZ'
-        if (w.position.z < 0) w.rotation.y = -steer * 0.38 * (1 - lift)
-        w.rotation.x -= (speed * dt) / 0.373
+        // Inner tyre follows a shorter arc. A collapsed control arm pulls
+        // the hub back and toes the wheel out, even with the rack centred.
+        const rack=-steer*.38*(1-lift)
+        const side=Math.sign(w.position.x)
+        const tangent=Math.tan(rack)
+        const bend=Math.abs(w.rotation.z)
+        const axle=w.userData.axleZ
+        w.position.z=axle-Math.sign(axle)*Math.min(.145,bend*.32)
+        w.rotation.y=(axle<0 ? Math.atan(tangent/(1+side*.319*tangent)) : 0)-side*bend*.24
+        calipers[i].position.copy(w.position)
+        calipers[i].rotation.set(0, w.rotation.y, w.rotation.z, 'YXZ')
+        w.rotation.x -= ((speed + (axle>0 ? 32*rearSlip : 0)) * dt) / (0.373 * (w.userData.radius ?? 1))
       })
       wings.forEach((w, i) => {
         fans[i].rotation.y += (i ? 1 : -1) * dt * lift * (8 + Math.abs(speed) * 0.15)

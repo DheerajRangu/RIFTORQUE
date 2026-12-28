@@ -14,9 +14,10 @@ export function beams(scene: T.Scene) {
       side: T.DoubleSide,
       blending: T.AdditiveBlending,
     }),
-    512,
+    46 * 15, // Includes simultaneous hazards in rain.
   )
   lights.frustumCulled = false
+  lights.layers.enable(5)
   scene.add(lights)
   const matrix = new T.Matrix4(),
     local = new T.Object3D(),
@@ -49,14 +50,26 @@ export function beams(scene: T.Scene) {
       if (!root.visible || root.position.distanceToSquared(p) > 160 ** 2) continue
       origin.position.copy(root.position)
       origin.quaternion.copy(root.quaternion)
-      origin.scale.z = (root.userData.length ?? 2.4) / 2.4
+      const length = root.userData.length ?? 2.4
+      const extent = length / 2.4
+      origin.scale.z = extent
       origin.updateMatrix()
       const braking = root.userData.braking ? 2.2 : 1
+      const streak = climate.reflections.value * wet * (.38 + .62 * climate.waterLevel.value)
+      const separation = root.userData.length ? .96 : .74
       const intensity = 1.05 - 0.72 * afternoon + 0.24 * amount
       for (const s of [-1, 1]) {
-        emit(s * 0.69, 0.54, -2.36, 3.48, 1.54, 0.82 * intensity, 0.88 * intensity, intensity)
-        emit(s * 0.72, 0.702, 2.425, 2.76, 1.24, intensity * braking, 0.022, 0.013)
-        emit(s * 0.74, 0.031, 2.53, 1.37, 3.9, 0.53 * wet * braking, 0.003, 0.002, true)
+        if (root.userData.hazards && time % .84 < .41)
+          emit(s * separation, .77, 2.46, 2.7, 1.32, 2.9, .86, .03)
+        emit(s * separation, 0.54, -2.36, 3.48, 1.54, 0.82 * intensity, 0.88 * intensity, intensity)
+        emit(s * separation, 0.702, 2.425, 2.76, 1.24, intensity * braking, 0.022, 0.013)
+        if (streak > .015) {
+          // Keep the projected distance in metres even for buses and trucks.
+          const red = streak * braking * intensity * (1 + .62 * amount)
+          emit(s*separation,.031,2.4+.62/extent,1.36,4.2/extent,.59*red,.017*red,.005*red,true)
+          emit(s*separation,.033,2.4+1.84/extent,.54,6.9/extent,.34*red,.008*red,.003*red,true)
+          emit(s*separation,.028,-2.4-2.1/extent,.84,7.2/extent,.19*streak,.23*streak,.28*streak,true)
+        }
         if (amount > 0.1 && root.position.distanceToSquared(p) < 65 ** 2) {
           const pulse = 0.74 + 0.21 * Math.sin(time * 17 + root.position.x * 3 + s)
           emit(s * 1.04, 0.32, 2.74, 1.47, pulse * 1.47, 0.069 * amount, 0.086 * amount, 0.104 * amount)

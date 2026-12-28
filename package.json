@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build --base ./",
     "preview": "vite preview",
-    "bundle": "npm run build && node bundle.mjs"
+    "bundle": "npm run build && node bundle.mjs",
+    "android:offline": "tsc --noEmit && vite build --mode android --base ./ && node bundle.mjs && bash android/build.sh"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

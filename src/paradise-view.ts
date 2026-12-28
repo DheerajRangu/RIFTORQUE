@@ -1,3 +1,4 @@
+import {death} from './death-rules'
 import * as T from 'three'
 import { batch } from './vehicle'
 import { glow } from './car'
@@ -94,7 +95,7 @@ export function tankers(scene: T.Scene) {
   scene.add(group)
   return () => {
     group.visible =
-      paradise.active &&
+      death.active || paradise.active &&
       !paradise.skyjack &&
       !paradise.titan &&
       !paradise.tsunami &&
@@ -114,8 +115,8 @@ export function tankers(scene: T.Scene) {
         wave.material.color.set(0xffc877)
         wave.material.opacity = 0.36 * (1 - t.age / 0.65)
       }
-      truck.visible = t.age < 0
-      if (truck.visible || t.age > 3.8 || n === clouds.length) continue
+      truck.visible = t.age < 0 && (!death.active || t.zone>=0)
+      if (t.age < 0 || t.age > 3.8 || n === clouds.length) continue
       clouds[n++].forEach((s, k) => {
         const fire = k < 6,
           a = t.age,

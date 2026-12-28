@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { districtGhost } from './district-ghost'
 import { car } from './car'
 import { batch } from './vehicle'
 import { garage } from './garage'
@@ -28,6 +29,27 @@ export function paceCar(scene: T.Scene, player: T.Group) {
   racer.add(fins)
   racer.visible = false
   scene.add(racer)
+
+  // Share the merged geometry with District Rush, but keep visibility and
+  // opacity independent of Overdrive's per-frame hide calls.
+  const echo = racer.clone()
+  const cyan = tint.clone()
+  echo.traverse(part => { if (part instanceof T.Mesh) part.material = cyan })
+  echo.name = 'District Rush ghost'
+  scene.add(echo)
+  const district = districtGhost(player, pivot, {
+    show([x, y, z], rotation, flying) {
+      const p = player.position
+      const gap = Math.hypot(x - p.x, y - p.y, z - p.z)
+      echo.visible = gap > 3 && gap < 200
+      if (!echo.visible) return
+      echo.children[1].visible = flying
+      cyan.opacity = .25 * Math.min(1, (gap - 3) / 4, (200 - gap) / 35)
+      echo.position.set(x, y + .68, z)
+      echo.quaternion.copy(rotation)
+    },
+    hide() { echo.visible = false },
+  })
 
   // Quantize positions to centimetres and quaternions to four decimal places.
   // A separate record avoids rewriting the trace on every skill credit.
@@ -99,6 +121,7 @@ export function paceCar(scene: T.Scene, player: T.Group) {
     } catch {}
   }
   return {
+    district,
     reset,
     sample,
     draw,

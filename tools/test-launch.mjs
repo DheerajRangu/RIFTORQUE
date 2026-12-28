@@ -86,6 +86,7 @@ const deck = scope.launchDeck(
   () => '#fff',
 )
 menu.open = true
+assert.ok(nodes.get('switches').contains(nodes.get('bloodEffects')))
 observe()
 assert.equal(nodes.get('driverCar').textContent, 'Kestrel')
 assert.equal(nodes.get('resume').textContent, 'Play  ›')

@@ -6,6 +6,17 @@ export function foliage<M extends T.MeshBasicMaterial>(material: M): M {
   material.onBeforeCompile = (s) => {
     s.uniforms.windTime = climate.windTime
     s.uniforms.conditions = climate.conditions
+    if (material.vertexColors) {
+      s.uniforms.rainFilm=climate.coat
+      s.fragmentShader='uniform float rainFilm;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+        #include <map_fragment>
+        if(vMapUv.x<.815){
+          float rim=smoothstep(.41,.93,diffuseColor.g);
+          diffuseColor.rgb*=1.-.27*rainFilm;
+          diffuseColor.rgb+=vec3(.38,.29,.31)*rim*rainFilm;
+        }
+      `)
+    }
     s.vertexShader =
       'uniform float windTime;uniform vec4 conditions;\n' +
       s.vertexShader.replace(
@@ -63,4 +74,45 @@ export function petals(scene: T.Scene) {
   mesh.layers.set(1)
   scene.add(mesh)
   return mesh
+}
+
+// Interleave a dense core with leafy fans. Shared by terraces and rooftop beds.
+export function planter() {
+  const shape = new T.IcosahedronGeometry(0.49, 1)
+  const pos = shape.attributes.position
+  const colors = new Float32Array(pos.count * 3)
+  const tint = new T.Color()
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i),
+      y = pos.getY(i),
+      z = pos.getZ(i)
+    const noise = 0.5 + 0.5 * Math.sin(x * 17 + z * 13 + 5 * y) * Math.sin(25 * y - 19 * z)
+    const r = 0.77 + 0.46 * noise
+    pos.setXYZ(i, x * r, y * r, z * r)
+    tint.setHex(y > 0.15 ? 0x758d46 : 0x415c32).multiplyScalar(0.53 + noise * 0.64)
+    tint.toArray(colors, i * 3)
+  }
+  shape.setAttribute('color', new T.BufferAttribute(colors, 3))
+  shape.computeVertexNormals()
+  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
+  material.onBeforeCompile = (s) => {
+    s.vertexShader =
+      'varying vec3 plant;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nplant=position;')
+    s.fragmentShader =
+      'varying vec3 plant;\n' +
+      s.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+      #include <color_fragment>
+      vec3 tissue=fract(floor(plant*vec3(46.,74.,46.))*vec3(.131,.192,.179));
+      tissue+=dot(tissue,tissue.zxy+31.43);
+      float leaf=fract((tissue.x+tissue.z)*tissue.y);
+      float fine=1.-smoothstep(16.,53.,length(vViewPosition));
+      if(fine>.5 && length(plant)>.38+.19*leaf) discard;
+      diffuseColor.rgb*=mix(1.,.41+1.44*leaf,fine);
+    `,
+      )
+  }
+  return { shape, material }
 }

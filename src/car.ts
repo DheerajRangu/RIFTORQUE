@@ -1,3 +1,4 @@
+import {patrolFinish} from './patrol-finish'
 import * as T from 'three'
 
 export function canvas(w: number, h: number) {
@@ -38,13 +39,13 @@ const envMap = texture(env)
 envMap.mapping = T.EquirectangularReflectionMapping
 export const basic = (color: string) => new T.MeshBasicMaterial({ color })
 const dark = new T.MeshStandardMaterial({ color: 0x171822, roughness: 0.36, metalness: 0.5, envMap })
-const glass = new T.MeshStandardMaterial({ color: 0x283346, metalness: 0.82, roughness: 0.12, envMap })
+const stockGlass = new T.MeshStandardMaterial({ color: 0x172731, metalness: .62, roughness: .18 })
 const rubber = basic('#090810'),
   red = basic('#ff122e'),
   lit = basic('#fff5dc'),
-  silver = basic('#a6adbf')
+  silver = new T.MeshStandardMaterial({ color: 0x9aa6ae, roughness:.34, metalness:.76 })
 const cube = new T.BoxGeometry()
-export function car(color: string, detail = false, variant = -1, patrol = false) {
+export function car(color: string, detail = false, variant = -1, patrol = false, marked = false) {
   const wheels: T.Group[] = []
   const root = new T.Group(),
     body = new T.Group()
@@ -53,9 +54,17 @@ export function car(color: string, detail = false, variant = -1, patrol = false)
     color,
     metalness: 0.45,
     roughness: 0.21,
-    envMap,
-    envMapIntensity: 1.45,
+    envMapIntensity: .92,
   })
+  const glass=patrol?stockGlass.clone():stockGlass
+  if(patrol){
+    paint.envMap=glass.envMap=envMap
+    paint.envMapIntensity=.47
+    glass.envMapIntensity=.68
+    paint.metalness=.31
+    patrolFinish(paint,false,marked)
+    patrolFinish(glass,true,false)
+  }
   function mesh(geo: T.BufferGeometry, mat: T.Material, x = 0, y = 0, z = 0, parent = root) {
     const m = new T.Mesh(geo, mat)
     parent.add(m)
@@ -109,13 +118,20 @@ export function car(color: string, detail = false, variant = -1, patrol = false)
     geo.computeVertexNormals()
     mesh(geo, mat, 0, 0, 0, body)
   }
-  shell(paint, [
+  if(patrol) shell(paint,[
+    [-2.30,.74,.22,.52,.63],[-2.25,.91,.18,.602,.71],[-2.09,1.007,.16,.682,.78],
+    [-1.82,1.04,.17,.773,.8],[-1.48,1.047,.18,.865,.86],[-1.16,1.016,.18,.87,.86],
+    [-.89,1,.18,.848,.874],[.1,.993,.18,.855,.88],[.93,1.009,.18,.886,.89],
+    [1.39,1.052,.18,.936,.94],[1.78,1.048,.19,.92,.91],[2.09,1.017,.2,.887,.86],
+    [2.23,.941,.235,.836,.807],[2.27,.804,.26,.813,.712],
+  ])
+  else shell(paint, [
     [-2.28, 0.92, 0.17, 0.52, 0.76],
     [-2.12, 1.02, 0.15, 0.63, 0.9],
-    [-1.46, 1.065, 0.18, 0.86, 0.95],
+    [-1.46, 1.018, 0.18, 0.86, 0.95],
     [-0.65, 0.995, 0.21, 0.81, 0.86],
     [0.55, 0.99, 0.2, 0.84, 0.88],
-    [1.38, 1.09, 0.18, 0.93, 1],
+    [1.38, 1.029, 0.18, 0.93, 1],
     [2, 1.05, 0.19, 0.88, 0.96],
     [2.21, 0.98, 0.24, 0.86, 0.9],
     [2.24, 0.93, 0.29, 0.8, 0.87],
@@ -136,13 +152,12 @@ export function car(color: string, detail = false, variant = -1, patrol = false)
         ]
       : [
           [-1.22, 0.91, 0.69, 0.83, 0.81],
-          [-0.36, 0.84, 0.76, 1.27, 0.65],
-          [-0.1, 0.834, 0.76, 1.32, 0.645],
-          [0.62, 0.855, 0.76, 1.29, 0.66],
+          [-0.36, 0.84, 0.76, taxi?1.389:1.27, 0.65],
+          [-0.1, 0.834, 0.76, taxi?1.452:1.32, 0.645],
+          [0.62, 0.855, 0.76, taxi?1.411:1.29, 0.66],
           [1.64, 0.949, 0.76, 0.91, 0.82],
         ],
   )
-  if (taxi) box(glass, 0, 1.347, 0.18, 1.28, 0.184, 0.77)
   box(paint, 0, roof, wagon ? 0.61 : 0.183, wagon ? 1.54 : 1.27, 0.056, wagon ? 2.24 : 0.76).rotation.x =
     wagon ? 0.012 : 0.032
   if (taxi) {
@@ -154,8 +169,18 @@ export function car(color: string, detail = false, variant = -1, patrol = false)
   box(rubber, 0, 0.446, 2.24, 1.78, 0.325, 0.087)
   box(dark, 0, 0.707, 2.247, 1.86, 0.204, 0.068)
   box(dark, 0, 0.173, 2.26, 1.98, 0.056, 0.19)
-  box(red, 0, 0.737, 2.286, 1.8, 0.055, 0.025)
-  box(lit, 0, 0.54, -2.22, 1.69, 0.071, 0.05)
+  if (variant < 0 || patrol) box(red, 0, .737, 2.286, 1.8, .055, .025)
+  else {
+    // The painted trunk wraps under the inset lamp housings.
+    box(paint,0,.567,2.281,1.796,.205,.03)
+    box(paint,0,.401,2.288,1.754,.124,.024)
+    box(dark,0,.506,2.298,.592,.196,.01)
+    box(silver,0,.625,2.299,1.65,.012,.013)
+    box(red,0,.773,2.289,1.74,.019,.018)
+    box(dark,0,.231,2.306,1.33,.126,.076)
+    for(let j=-3;j<=3;j++) box(rubber,j*.137,.231,2.352,.021,.139,.041)
+  }
+  if(variant<0) box(lit, 0, 0.54, -2.22, 1.69, 0.071, 0.05)
   for (const s of [-1, 1]) {
     if (patrol) {
       for (const z of [-1.45, 1.43]) {
@@ -170,9 +195,16 @@ export function car(color: string, detail = false, variant = -1, patrol = false)
         mesh(new T.CylinderGeometry(0.24, 0.24, 0.03, 32), dark, s * 0.162, 0, 0, spin).rotation.z =
           Math.PI / 2
         mesh(new T.TorusGeometry(0.233, 0.012, 6, 32), silver, s * 0.184, 0, 0, spin).rotation.y = Math.PI / 2
+        mesh(new T.CylinderGeometry(.19,.19,.018,28),silver,s*.175,0,0,spin).rotation.z=Math.PI/2
+        for(let j=0;j<12;j++){
+          const a=j*Math.PI/6
+          mesh(new T.CircleGeometry(.012,6),rubber,s*.185,.164*Math.cos(a),.164*Math.sin(a),spin).rotation.y=s*Math.PI/2
+        }
         for (let j = 0; j < 5; j++) {
-          const spoke = mesh(cube, silver, s * 0.183, 0, 0, spin)
-          spoke.scale.set(0.018, 0.46, 0.032)
+          const a=j*Math.PI*.4
+          mesh(new T.CylinderGeometry(.011,.011,.018,6),silver,s*.216,.046*Math.cos(a),.046*Math.sin(a),spin).rotation.z=Math.PI/2
+          const spoke = mesh(cube, dark, s * 0.195, 0, 0, spin)
+          spoke.scale.set(0.023, 0.46, wagon?.064:.045)
           spoke.rotation.x = (j * Math.PI) / 5
         }
         mesh(new T.CylinderGeometry(0.066, 0.066, 0.042, 12), dark, s * 0.188, 0, 0, spin).rotation.z =
@@ -195,9 +227,50 @@ export function car(color: string, detail = false, variant = -1, patrol = false)
           for (let j = 0; j < 5; j++)
             box(dark, s * 1.091, 0.36, z, 0.013, 0.421, 0.053).rotation.x = (j * Math.PI) / 5
         }
+      {
+        // Distinct roof returns and weather seals follow the estate and sedan glass.
+        const rear=wagon?1.49:.59
+        const crown=wagon?.787:.669
+        line(paint,.041,[s*.909,.833,-1.2],[s*crown,roof-.057,-.345],
+          [s*crown,roof-.013,-.06],[s*crown,roof-.054,rear],[s*.911,.879,wagon?1.97:1.626])
+        line(dark,.023,[s*.905,.837,-1.199],[s*.91,.858,.081],[s*.942,.889,1.49])
+        line(dark,.044,[s*.905,.844,.15],[s*(wagon?.9:.848),1.126,.139],[s*crown,roof,.113])
+        for (const z of [-1.45,1.43]) {
+          const arch=[]
+          for(let n=0;n<=8;n++){
+            const a=n*Math.PI/8
+            arch.push([s*1.061,.342+.387*Math.sin(a),z+.43*Math.cos(a)])
+          }
+          line(dark,.025,...arch)
+          if(patrol)line(paint,.019,...arch.map(([x,y,z])=>[x+s*.005,y+.029,z]))
+          mesh(new T.TorusGeometry(.217,.014,4,20),dark,s*1.095,.36,z,body).rotation.y=Math.PI/2
+          mesh(new T.CircleGeometry(.057,10),silver,s*1.102,.36,z,body).rotation.y=s*Math.PI/2
+        }
+        if(patrol){
+          line(silver,.009,[s*.911,.852,-1.12],[s*.919,.867,.15],[s*.941,.9,1.31])
+          for(const z of [-.961,.13,1.031])
+            line(rubber,.006,[s*1.016,.223,z+.04],[s*1.018,.544,z],[s*.985,.807,z-.04])
+          line(paint,.026,[s*.424,.602,-2.23],[s*.558,.765,-1.79],[s*.685,.844,-1.23])
+          line(silver,.009,[s*.445,.606,-2.228],[s*.579,.768,-1.79],[s*.706,.846,-1.23])
+          box(dark,s*.32,.849,-1.159,.59,.019,.036).rotation.y=s*.09
+          box(dark,s*.276,roof-.085,-.244,.427,.041,.046)
+          box(silver,s*1.082,.999,-.687,.193,.012,.009)
+          box(dark,s*.727,.948,.04,.22,.34,.21)
+        }
+        box(dark,s*1.039,.918,-.661,.163,.053,.083).rotation.z=s*.54
+        box(glass,s*1.084,1,-.539,.208,.066,.01)
+      }
+      if(!patrol){
+        box(dark,s*.987,.528,.127,.022,.592,.014)
+        box(silver,s*1.003,.771,-.024,.027,.025,.157)
+        box(paint,s*.88,.526,2.253,.11,.314,.089)
+        box(dark,s*.703,.711,2.294,.418,.141,.032)
+        for(let i=0;i<3;i++)box(red,s*(.589+.111*i),.711,2.319,.084,.062,.012).rotation.z=s*.26
+        box(rubber,s*.674,.289,2.339,.162,.056,.013)
+        box(red,s*.788,.394,2.315,.148,.022,.012)
+      }
       const b = wagon ? 0.82 : 0.77
       box(dark, s * b, 1.085, 0.227, 0.1, roof - 0.78, 0.09)
-      box(paint, s * 0.83, 1.069, -0.81, 0.073, roof - 0.64, 0.082).rotation.x = 0.79
       if (wagon) {
         box(paint, s * 0.825, 1.22, 1.73, 0.14, 0.79, 0.174).rotation.x = -0.36
         box(dark, s * 0.627, 1.704, 0.545, 0.052, 0.079, 1.95)
@@ -205,12 +278,12 @@ export function car(color: string, detail = false, variant = -1, patrol = false)
       }
       box(dark, s * 0.689, 0.496, -2.215, 0.561, 0.196, 0.114)
       box(lit, s * 0.69, 0.538, -2.28, 0.405, 0.071, 0.031)
-      box(red, s * 0.715, 0.68, 2.296, 0.32, 0.087, 0.035)
+      if(patrol) box(red, s * 0.715, 0.68, 2.296, 0.32, 0.087, 0.035)
       box(silver, s * 0.673, 0.29, 2.294, 0.215, 0.086, 0.081)
       box(silver, s * 0.98, 0.766, 0.19, 0.056, 0.037, 0.22)
       if (taxi)
         for (let j = -5; j < 6; j++)
-          box(dark, s * 0.988, 0.54 + (j % 2) * 0.041, j * 0.15, 0.038, 0.106, 0.105)
+          box(dark, s * 1.006, 0.548 + (Math.abs(j) % 2) * 0.071, j * 0.134, 0.017, 0.072, 0.129)
     }
     if (!detail) continue
     for (const z of [-1.45, 1.43]) {

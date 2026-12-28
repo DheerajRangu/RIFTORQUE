@@ -1,0 +1,42 @@
+#interruption {
+  box-sizing: border-box;
+  max-width: min(360px, 92vw);
+  max-height: 90dvh;
+  background: #0a1722;
+  color: #f2f6f9;
+  padding: 22px;
+  text-align: left;
+  border: 1px solid #49606d;
+  border-top: 3px solid #f8bd55;
+  font:
+    500 16px Barlow,
+    sans-serif;
+}
+#interruption::backdrop {
+  background: #06101dbb;
+  backdrop-filter: none;
+}
+#interruption small {
+  color: #91e6cf;
+  letter-spacing: 0.16em;
+  font-weight: 800;
+}
+#interruption h2 {
+  margin: 8px 0;
+  font-weight: 800;
+  font-size: 26px;
+}
+#interruption p {
+  margin: 6px 0 16px;
+  color: #c5d4dc;
+}
+#interruption button:not([hidden]) {
+  background: #ffc565;
+  text-align: center;
+  color: #0a1722;
+  font-weight: 800;
+  min-height: 46px;
+}
+#interruption button[hidden] {
+  display: none;
+}

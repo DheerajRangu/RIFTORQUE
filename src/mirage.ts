@@ -1,3 +1,4 @@
+import {roofX,roof,roofs,floorY,rise} from './roof-run'
 import * as T from 'three'
 import { canvas, texture } from './car'
 import { batch } from './vehicle'
@@ -187,10 +188,90 @@ function ferris() {
 export function mirage(scene: T.Scene) {
   const jumps = ramps.map(jump)
   const wheel = ferris()
-  scene.add(...jumps, wheel.stand)
+  const course=rooftopCourse()
+  scene.add(...jumps, wheel.stand,course)
   return (x: number, z: number, time: number) => {
+    course.visible=roof.active || (roof.exit && Math.abs(x-roofX)<320 && z>890 && z<2000)
     for (const j of jumps) j.visible = Math.abs(z - j.position.z) < 390 && Math.abs(x - avenue) < 275
     wheel.stand.visible = Math.abs(x - avenue) < 490 && Math.abs(z - wheelLot.z) < 490
     if (wheel.stand.visible) wheel.update(time)
   }
+}
+
+// Parking structures over the Foundry service road. The garage levels
+// leave the ground road open and use a shared batch for all three roofs.
+function rooftopCourse() {
+  const structure=new T.Group(), detail=new T.Group()
+  const concrete=new T.MeshStandardMaterial({color:0x606876,roughness:.77})
+  const surface=canvas(512,512)
+  surface.fillStyle='#474950'
+  surface.fillRect(0,0,512,512)
+  let seed=17
+  const rand=()=> (seed=seed*16807%2147483647)/2147483647
+  for(let j=0;j<76000;j++){
+    surface.fillStyle=rand()<.5?'#15172972':'#aaa59853'
+    surface.fillRect(rand()*512,rand()*512,rand()*2+.4,rand()*2+.4)
+  }
+  for(const x of [0,128,256,384]){
+    surface.fillStyle='#11152699'
+    surface.fillRect(x,0,2,512)
+    surface.fillRect(0,x,512,2)
+  }
+  const map=texture(surface)
+  map.wrapT=T.RepeatWrapping
+  map.repeat.y=8
+  map.anisotropy=4
+  const asphalt=new T.MeshStandardMaterial({map,roughness:.71})
+  const amber=light('#ffc04c')
+  for (const [i,deck] of roofs.entries()){
+    const span=deck.start-deck.edge, mid=(deck.start+deck.edge)/2
+    bar(detail,concrete,0,-.43,mid,20,.82,span)
+    const road=new T.Mesh(new T.PlaneGeometry(20,span),asphalt)
+    road.rotation.x=-Math.PI/2
+    road.position.z=mid
+    structure.add(road)
+    for(const sign of [-1,1]){
+      const x=sign*9.68
+      for(let z=deck.edge+3;z<deck.start;z+=12){
+        bar(detail,concrete,x,-floorY/2,z,.61,floorY,.95)
+        bar(detail,steel,x,.38,z,.16,.78,.16)
+        bar(detail,pearl,x,.82,z,.18,.13,.18)
+      }
+      for(let level=1;level<=11;level++){
+        if(sign===1)bar(detail,concrete,0,-level*4.4,mid,20,.48,span)
+        bar(detail,level%3?steel:amber,x,-level*4.4+.36,mid,.22,.21,span)
+      }
+      bar(detail,blue,sign*9,.027,mid,.14,.03,span)
+      // Ventilation cabinets and hazard beacons along the service edge.
+      for(let z=deck.edge+16;z<deck.start-5;z+=36){
+        const x=sign*9.41
+        bar(detail,steel,x,.74,z,.93,1.48,3.8)
+        bar(detail,concrete,x,1.51,z,1.02,.11,3.93)
+        for(let j=0;j<7;j++)bar(detail,concrete,sign*8.94,.31+j*.13,z,.05,.049,3.35)
+        bar(detail,amber,x,1.68,z,.26,.24,.24)
+        bar(detail,steel,x,2.88,z-3,.09,5.76,.09)
+        bar(detail,i?rose:blue,x,4.3,z-3,.17,3.2,.21)
+      }
+      for(let z=deck.edge+4;z<deck.start-3;z+=6){
+        bar(detail,pearl,sign*4,.034,z,.12,.02,2.42)
+        bar(detail,steel,sign*7,.021,z,3.41,.016,.11)
+      }
+      if(i>0)bar(detail,amber,sign*1.6,.035,deck.start-31,.11,.035,62)
+      if(i<2)for(let j=0;j<24;j++){
+        const y=rise(j),low=rise(j+1),z=deck.edge+j+.5
+        const slope=Math.atan(y-low)
+        if(sign===1)bar(detail,steel,0,(y+low)/2-.08,z,19,.19,1.08).rotation.x=slope
+        bar(detail,amber,sign*8.75,(y+low)/2+.066,z,.18,.06,1.09).rotation.x=slope
+        if(j%4===1)bar(detail,i?rose:blue,sign*1.57,(y+low)/2+.068,z,3.44,.055,.23).rotation.set(slope,sign*-.35,0,'XYZ')
+      }
+    }
+    if(i>0)for(let k=0;k<8;k++)
+      bar(detail,amber,0,.032,deck.start-1-k*.5,3.2,.03,.22)
+    if(i===2)for(let j=0;j<20;j++)for(let k=0;k<3;k++)
+      bar(detail,(j+k)%2?pearl:steel,j-9.5,.024,deck.edge+20+k,1,.03,1)
+  }
+  batch(detail)
+  structure.position.set(roofX,floorY,0)
+  structure.add(detail)
+  return structure
 }

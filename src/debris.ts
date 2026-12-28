@@ -15,6 +15,7 @@ export function looseDebris(scene: T.Scene) {
     limit,
   )
   for (const m of [stones, bars]) {
+    m.layers.enable(2)
     m.frustumCulled = false
     m.count = 0
     scene.add(m)
@@ -85,6 +86,59 @@ export function looseDebris(scene: T.Scene) {
       })
     }
   }
+  // Only replace a body after all contact callbacks have been collected.
+  // Split along the local axes so a tilted floor breaks in its own plane.
+  const splits: typeof pieces = []
+  function fracture(parent: (typeof pieces)[number], eye: T.Vector3) {
+    const world = owner!
+    const at = pieces.indexOf(parent)
+    if (at < 0) return
+    const index = pieces.findIndex(b => !b.slab && (b.age > 1 || b.body.isSleeping()))
+    if (pieces.length === limit && index < 0) return
+    const q = parent.body.rotation()
+    const rotation = new T.Quaternion(q.x,q.y,q.z,q.w)
+    const center = parent.body.translation()
+    const velocity = parent.body.linvel()
+    const spin = parent.body.angvel()
+    const mass = parent.body.mass()
+    const scale = parent.scale
+    const spread = Math.min(4, -parent.lastY * .154)
+    // Bias the fracture towards the downhill edge of a pitching slab.
+    const across=new T.Vector3(1,0,0).applyQuaternion(rotation)
+    const along=new T.Vector3(0,0,1).applyQuaternion(rotation)
+    const cutX=scale.x*(.38+Math.abs(across.y))>=scale.z*(.38+Math.abs(along.y))
+    const axis=cutX?across:along
+    const dim=cutX?'x':'z'
+    const fraction=.5+.2*axis.y
+    pieces.splice(at,1)
+    world.removeRigidBody(parent.body)
+    if (pieces.length >= limit-1) {
+      const old = index > at ? index-1 : index
+      world.removeRigidBody(pieces[old].body)
+      pieces.splice(old,1)
+    }
+    for (const side of [-1,1]) {
+      const half = scale.clone()
+      const share=side<0?fraction:1-fraction
+      half[dim] *= share*.978
+      // Weight both the offset and separation impulse by the other
+      // piece's mass so the centre of mass and net momentum are retained.
+      const lever=side*(1-share)
+      const r = axis.clone().multiplyScalar(lever * scale[dim] * .5)
+      const v = new T.Vector3(spin.x,spin.y,spin.z).cross(r)
+        .add(velocity).addScaledVector(axis,2 * lever * spread)
+      const body = world.createRigidBody(R.RigidBodyDesc.dynamic()
+        .setTranslation(center.x+r.x,center.y+r.y,center.z+r.z)
+        .setRotation(q).setLinvel(v.x,v.y,v.z)
+        .setAngvel({x:spin.x,y:spin.y+side*.63,z:spin.z-side*.84})
+        .setAngularDamping(.85).setLinearDamping(.32)
+        .setCcdEnabled(Math.hypot(eye.x-center.x,eye.z-center.z)<18))
+      world.createCollider(R.ColliderDesc.cuboid(half.x/2,half.y/2,half.z/2)
+        .setMass(mass*share).setFriction(.89).setRestitution(.13),body)
+      pieces.push({body,scale:half,age:parent.age,bar:false,tint:parent.tint,
+        slab:false,lastY:0,hit:true})
+    }
+  }
   function update(dt: number, p: T.Vector3, land: (p: T.Vector3, speed: number) => void) {
     stones.count = bars.count = 0
     for (let i = pieces.length - 1; i >= 0; i--) {
@@ -99,11 +153,13 @@ export function looseDebris(scene: T.Scene) {
       obj.position.set(pos.x, pos.y + 0.08, pos.z)
       if (b.slab && !b.hit) {
         const vy = b.body.linvel().y
-        if (b.lastY < -7 && vy - b.lastY > 5 && pos.y < 4.2) {
+        if (b.lastY < -7 && vy - b.lastY > 5) {
           b.hit = true
-          land(obj.position.clone(), -b.lastY)
+          const energySpeed = -b.lastY
+          land(obj.position.clone(), energySpeed)
+          if (energySpeed > 11 && splits.length < (mobile ? 2 : 5)) splits.push(b)
         }
-        b.lastY = vy
+        if (!b.hit) b.lastY = vy
       }
       const q = b.body.rotation()
       obj.quaternion.set(q.x, q.y, q.z, q.w)
@@ -113,6 +169,8 @@ export function looseDebris(scene: T.Scene) {
       if (!b.bar) stones.setColorAt(stones.count, tint.setHex(b.tint))
       m.setMatrixAt(m.count++, obj.matrix)
     }
+    for (const b of splits) fracture(b,p)
+    splits.length = 0
     for (const m of [stones, bars])
       if (m.count) {
         m.instanceMatrix.needsUpdate = true

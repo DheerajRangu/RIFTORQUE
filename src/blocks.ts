@@ -1,9 +1,12 @@
+import {halfSpan,halfRun} from './covered-road'
 import { specialBlock, noSpan, inHills, inArcade } from './metro-map'
 import { shore, nearest } from './geography'
 // A deterministic footprint shared by the renderer and the collision world.
 export const wheelLot = { x: -518, z: 1520 }
 export const railZ = -38
 export const terminus = (x: number, z: number) => Math.abs(x) === 38 && z === railZ
+// The terrace sits above the shop roof and stops short of the station clock.
+export const stationTerrace = { floor: 18.4, length: 30, depth: 3.6, height: 3.35, z: -18.4 }
 export const grid = 160,
   edge = 1984
 export const lane = (v: number) => v - Math.round(v / grid) * grid
@@ -67,18 +70,20 @@ export function towers(x: number, z: number) {
 export const brokenSpans = new Set<string>()
 export const railId = (x: number, z: number) => 'rail' + lotId(x, z)
 export const tunnelId = (x: number, z: number) => 'tube' + lotId(x, z)
+export function underCanopy(x:number,z:number){
+  const column=Math.round(x/grid),center=(Math.floor(z/grid)+.5)*grid
+  return column<4 && column%3===1 && Math.abs(lane(x))<=halfSpan &&
+    Math.abs(z-center)<=halfRun && !specialBlock(column*grid,center) &&
+    !brokenSpans.has(tunnelId(column*grid,center))
+}
 export function covered(x: number, z: number) {
-  if (inArcade(x, z)) return (z > 853 && z < 908) || (x > -235 && Math.abs(z - 915) < 5)
+  if (inArcade(x, z)) return (z > 853 && z < 908) || (x > -235 && Math.abs(z - 915) < 5) || (x < -245 && Math.abs(z - 845) < 5)
   if (inHills(x, z)) return z < -1140 && z > -1200
   if (x > shore || noSpan(Math.round(x / grid) * grid, z)) return false
   return (
     (Math.abs(lane(z + 38)) < 8 &&
       !brokenSpans.has(railId(Math.round(x / grid) * grid, Math.round((z + 38) / grid) * grid - 38))) ||
-    (Math.round(x / grid) < 4 &&
-      Math.round(x / grid) % 3 === 1 &&
-      Math.abs(lane(x)) < 14 &&
-      Math.abs(lane(z)) > 32 &&
-      !brokenSpans.has(tunnelId(Math.round(x / grid) * grid, (Math.floor(z / grid) + 0.5) * grid)))
+    underCanopy(x,z)
   )
 }
 export function onRoad(x: number, z: number) {

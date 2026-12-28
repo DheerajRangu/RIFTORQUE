@@ -1,3 +1,5 @@
+import { recordTower } from './tower-reflection'
+import { supports, buckling } from './supports'
 import { mobile } from './mobile'
 import { failures, structuralEffects, surface } from './collapse'
 import R from '@dimforge/rapier3d-compat'
@@ -33,10 +35,14 @@ export const lot = (x: number, z: number, h: number): Site => ({
 })
 export function collapse(site: Site) {
   if (ruins.has(site.id)) return false
+  buckling.delete(site.id)
   ruins.set(site.id, site)
   falling.set(site.id, destruction.clock)
   if (site.kind === 'span') brokenSpans.add(site.id)
-  if (site.kind === 'tower') destruction.towers++
+  if (site.kind === 'tower') {
+    destruction.towers++
+    recordTower(site.x,site.z,0,0,0,0)
+  }
   else destruction.objects++
   return true
 }
@@ -47,6 +53,8 @@ export function rebuild() {
   ruins.clear()
   falling.clear()
   stress.clear()
+  supports.clear()
+  buckling.clear()
   destruction.towers = destruction.objects = 0
   destruction.revision++
 }
@@ -237,6 +245,7 @@ export function demolitionFX(scene: T.Scene) {
     time: () => destruction.clock,
     burst,
     impact,
+    stage,
     pulse,
     update,
     bind(world: R.World) {

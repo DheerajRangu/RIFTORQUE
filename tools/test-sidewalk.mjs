@@ -55,3 +55,24 @@ assert.equal(w.elapsed, Infinity)
 console.log(
   'Forward, reverse, rotation, glancing clearance, altitude, teleport, slow avoidance, fast collision, recovery and cooldown passed at 15–90 Hz.',
 )
+
+// The same normal hit should land once and slide the same distance on
+// different displays. A glancing contact carries less energy.
+function slide(fps, offset) {
+  const w = walker()
+  w.road = 0
+  const dt = 1 / fps
+  pass(13, 36 * dt, 13, 0, 0, 0, dt)
+  assert.ok(react(w, car, dt, false, 0, 13 + offset, 1.9) > 0)
+  pass(13, 0, 13, 0, 0, 0, dt, false)
+  let contacts = 0
+  for (let i = 1; i < fps * 2; i++) {
+    react(w, car, dt, false, 0, 13 + offset, 1.9)
+    if (w.landed) contacts++
+  }
+  assert.equal(contacts, 1)
+  return w
+}
+const normal = slide(30, 0)
+assert.ok(normal.force > slide(30, 1.1).force)
+for (const fps of [15, 60, 90]) assert.ok(Math.abs(normal.z - slide(fps, 0).z) < 0.00001)

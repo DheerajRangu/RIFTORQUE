@@ -238,6 +238,16 @@
 #menu.launch #genres button[aria-pressed='true'] {
   color: #ffac73;
 }
+@media (min-aspect-ratio: 1001/1000) {
+  #menu #linecards:has(> :nth-child(7)) {
+    grid-template-columns: repeat(7,minmax(0,1fr));
+  }
+  #menu.launch #linecards:has(> :nth-child(7)) .modePoster {
+    font-size: clamp(11px,1.67vw,28px);
+    padding: 1.2vw .65vw;
+  }
+}
+#linecards:has(> :nth-child(6)) { grid-template-columns: repeat(6, minmax(0,1fr)); }
 #linecards {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -252,6 +262,8 @@
   align-items: flex-end;
   justify-content: flex-start;
   background: #203344;
+  color: #fff;
+  text-shadow: 0 1px 5px #000;
   padding: 1.3vw 1.15vw;
   border: var(--rule);
   border-radius: 6px;
@@ -376,7 +388,7 @@
   #menu.launch[open] {
     grid-template-rows: 60px minmax(0, 1fr) 78px;
   }
-  #linecards {
+  #linecards, #linecards:has(> :nth-child(6)) {
     grid-template-columns: 1fr 1fr;
     grid-auto-rows: clamp(140px, 24vh, 280px);
     overflow: auto;

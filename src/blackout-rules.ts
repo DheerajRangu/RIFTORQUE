@@ -1,15 +1,16 @@
 import { clearParadise, paradise as mode } from './paradise-rules.ts'
 import { scanners } from './heist-rules.ts'
 export const live = () => mode.active && mode.blackout
-export const blackout = { below: false, lock: 0, escaped: false, restored: 0 }
+export const blackout = { below: false, lock: 0, escaped: false, restored: 0, count: 0, flash: 0 }
 export const patrols = [680, 460, 240].map((z) => ({ z, x: 0, jammed: false }))
 export const generators = scanners.map((z) => ({ z, on: false }))
+export const strikes = [{x:-10.7,z:700},{x:10.7,z:500},{x:-10.7,z:260}]
 export const entrance = 110
 export function beginBlackout() {
   clearParadise(true)
   mode.blackout = true
   mode.left = 40
-  Object.assign(blackout, { below: false, lock: 0, escaped: false, restored: 0 })
+  Object.assign(blackout, { below: false, lock: 0, escaped: false, restored: 0, count: 0, flash: 0 })
   for (const p of patrols) {
     p.jammed = false
     p.x = 0
@@ -34,6 +35,12 @@ export function activate(x: number, z: number) {
 export function stepBlackout(dt: number, x: number, z: number) {
   if (!live() || !mode.started || mode.left <= 0) return
   if (!blackout.below) {
+    blackout.flash=Math.max(0,blackout.flash-dt*2.5)
+    const site=strikes[blackout.count]
+    if(site && z<=site.z+73){
+      blackout.count++
+      blackout.flash=1
+    }
     for (const p of patrols) {
       p.x = 6 * Math.sin((40 - mode.left) * 1.8 + p.z)
       if (!p.jammed && Math.hypot(x - p.x, z - p.z) < 11)

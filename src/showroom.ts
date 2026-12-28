@@ -17,11 +17,20 @@ function studio() {
   const scene = new T.Scene(),
     cam = new T.PerspectiveCamera(32, 1, 0.1, 50)
   const view = new T.WebGLRenderer({ alpha: true, antialias: !mobile })
-  const env = new RoomEnvironment()
-  const pm = new T.PMREMGenerator(view)
-  scene.environment = pm.fromScene(env, 0.04).texture
-  env.dispose()
-  pm.dispose()
+  // This environment is generated on the GPU and has no CPU pixels
+  // for Three to re-upload after WebView reclaims the context.
+  let environment: T.WebGLRenderTarget | undefined
+  function illuminate() {
+    const env = new RoomEnvironment()
+    const pm = new T.PMREMGenerator(view)
+    environment?.dispose()
+    environment = pm.fromScene(env, 0.04)
+    scene.environment = environment.texture
+    env.dispose()
+    pm.dispose()
+  }
+  illuminate()
+  view.domElement.addEventListener('webglcontextrestored', illuminate)
   const host = el('turntable')
   host.append(view.domElement)
   const rim = new T.DirectionalLight(0xffffff, 4)
@@ -73,7 +82,7 @@ function studio() {
     },
     draw(now: number) {
       const { clientWidth: w, clientHeight: h } = host
-      if (!h || !w || (mobile && now - drawn < 32)) return
+      if (document.hidden || !h || !w || view.getContext().isContextLost() || (mobile && now - drawn < 32)) return
       if (w !== lastWidth || h !== lastHeight) {
         lastWidth = w
         lastHeight = h
@@ -110,7 +119,7 @@ export function showroom(changed: () => void) {
     el('lineup').append(button)
     return button
   })
-  const collections = ['Original', 'Legends I', 'Legends II', 'Bosses'].map((name, page) => {
+  const collections = ['Original', 'Legends I', 'Legends II', 'Bosses', 'Akari'].map((name, page) => {
     const tab = document.createElement('button')
     tab.textContent = name
     tab.onclick = () => show(Math.floor(garage.selected / 4) === page ? garage.selected : page * 4)
@@ -147,8 +156,9 @@ export function showroom(changed: () => void) {
       el('ratings').append(row)
     }
     const exclusive = id >= 12 && !owned
-    purchase.disabled = exclusive || active || (!owned && garage.credits < c.cost)
-    purchase.textContent = exclusive
+    const held = id>0 && id===garage.heldCar
+    purchase.disabled = held || exclusive || active || (!owned && garage.credits < c.cost)
+    purchase.textContent = held ? 'Win back at Akari' : exclusive && id===16 ? 'Win the Akari series' : exclusive
       ? 'Win in Underground'
       : active
         ? 'Equipped'
@@ -167,8 +177,8 @@ export function showroom(changed: () => void) {
           : garage.owned.includes(i)
             ? 'Owned'
             : i >= 12
-              ? 'Boss prize'
-              : cars[i].cost + ' CR'
+              ? (i===16 ? 'Series prize' : 'Boss prize')
+              : i===garage.heldCar ? 'Held at Akari' : cars[i].cost + ' CR'
       b.append(status)
     })
     preview?.pick(id)

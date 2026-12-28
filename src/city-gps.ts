@@ -1,4 +1,4 @@
-import { mountainLine, districts, inHills, pad } from './metro-map.ts'
+import { cedarLine, mountainLine, districts, inHills, pad } from './metro-map.ts'
 import { highway, destinations, at } from './geography.ts'
 import { boroughs } from './boroughs.ts'
 export type Point = { x: number; z: number }
@@ -42,6 +42,7 @@ for (let x = -1920; x <= 640; x += 160)
       line(Array.from({ length: 5 }, (_, i) => ({ x, z: z + i * 40 })))
   }
 line(mountainLine)
+line(cedarLine)
 line([{ x: 640, z: 640 }, ...highway, { x: 640, z: -640 }])
 line([
   { x: -240, z: 800 },
@@ -136,10 +137,10 @@ function target(stop: Stop | null) {
   gps.remaining = 0
   directions = stop && !stop.air ? pathTo(stop) : undefined
 }
-export function guideCar(p: Point, yaw: number, flying: boolean, dt: number) {
+export function guideCar(p: Point, yaw: number, flying: boolean, dt: number, autoArrive = true) {
   const goal = gps.goal
   if (!goal) return
-  if (!stops.length && distance(p, goal) < (goal.air ? 16 : 14)) {
+  if (autoArrive && !stops.length && distance(p, goal) < (goal.air ? 16 : 14)) {
     setGoal(null)
     return goal.name
   }

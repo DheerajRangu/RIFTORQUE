@@ -602,3 +602,5 @@
 #worlds .skySample{position:relative;overflow:hidden;padding:15px;color:white;text-shadow:0 1px 4px #000}
 #worlds .skySample:after{content:'';position:absolute;inset:-25px;background:repeating-linear-gradient(108deg,transparent 0 12px,#cef3ff66 13px,transparent 14px 29px);opacity:var(--rain);animation:precip .45s linear infinite}
 @keyframes precip{to{transform:translate(-30px,0)}}
+#worlds .cityClock{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:8px 0}
+#worlds .cityClock select{background:#162735;color:#fff;border:1px solid #547080;border-radius:7px;height:44px;padding:0 10px;font:inherit}

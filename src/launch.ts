@@ -2,11 +2,11 @@ import { garage, cars } from './garage'
 import './launch.css'
 
 const groups = [
-  ['Racing', 'mode', 'empireMenu', 'driveMenu', 'mirage', 'last90'],
-  ['Pursuits', 'wantedMode', 'bossMenu', 'manhunt', 'chaosMode', 'titanMode'],
-  ['Survival', 'outbreakMode', 'mayhemMode', 'trainMode', 'blackoutMode', 'skyjackMode'],
-  ['Disasters', 'rescueMenu', 'volcanoMode', 'tsunamiMode', 'disaster90', 'cascadeMode'],
-  ['Underworld', 'companyMenu', 'takeMenu', 'heistMenu', 'paradiseMode', 'apocalypseMode'],
+  ['Racing', 'roofRun', 'tunnelMenu', 'mode', 'empireMenu', 'driveMenu', 'mirage', 'last90'],
+  ['Pursuits', 'alienMenu','wantedMode', 'bossMenu', 'manhunt', 'chaosMode', 'titanMode'],
+  ['Survival', 'huntMenu','outbreakMode', 'mayhemMode', 'trainMode', 'blackoutMode', 'skyjackMode'],
+  ['Disasters', 'meteorMenu','deathMenu','rescueMenu', 'volcanoMode', 'tsunamiMode', 'disaster90', 'cascadeMode'],
+  ['Underworld', 'raidMenu', 'companyMenu', 'takeMenu', 'heistMenu', 'paradiseMode', 'apocalypseMode'],
 ]
 const shots = import.meta.glob<string>('./cards/*.jpg', {
   eager: true,
@@ -44,12 +44,12 @@ export function launchDeck(
   menu.innerHTML = `
  <div class="headrail"><strong><i></i>RIF<em>TORQUE</em></strong><span id="pilotRank"></span><div id="balance"></div><button aria-label="Settings" id="deckPrefs">${icon('Settings')}</button></div>
  <div id="deckHome" class="deckPage">
-  <div id="motorBay"><div id="displayRig"></div><span>DRAG TO ROTATE</span></div>
+  <div id="motorBay"><div id="displayRig"></div><span>DRAG TO ROTATE</span><button id="instantOpen" hidden>↶ Instant replay</button></div>
   <div class="driveInfo"><small id="driveKind"></small><h1 id="driverCar"></h1><div id="fleetStat"></div>
   <div id="startHere"></div><button id="browseRides">Choose mode <b>›</b></button></div>
  </div>
  <div class="deckPage" id="deckModes" hidden><div id="genres"></div><div id="linecards"></div></div>
- <div class="deckPage deckScroll" id="deckSettings" hidden><h2>Drive settings</h2><div id="switches"></div><details><summary>Controls &amp; driving tips</summary></details></div>
+ <div class="deckPage deckScroll" id="deckSettings" hidden><h2>Drive settings</h2><div id="switches"><button id="instantSetting"></button></div><details><summary>Controls &amp; driving tips</summary></details></div>
  <div class="deckPage deckScroll" id="deckWorkshop" hidden><h2>Workshop</h2><div id="partsDesk"></div></div>
  <div class="deckPage deckScroll" id="deckWorlds" hidden><h2>Destinations</h2><div id="routes"></div></div>
  <div class="dock"></div>`
@@ -60,10 +60,13 @@ export function launchDeck(
     'switches',
     'camera',
     'quality',
+    'carBody',
     'actionCam',
+    'bloodEffects',
     'assist',
     'climate',
     'time',
+    'openStudio',
     'photo',
     'reset',
     'noticeButton',
@@ -100,7 +103,7 @@ export function launchDeck(
     ids.forEach((id, index) => {
       const item = existing.get(id)!
       item.classList.add('modePoster')
-      item.dataset.number = String(i * 5 + index + 1).padStart(2, '0')
+      item.dataset.number = String(groups.slice(0,i).reduce((n,g)=>n+g.length-1,0)+index+1).padStart(2, '0')
       item.style.setProperty('--shot', 'url("' + shots['./cards/' + id + '.jpg'] + '")')
     })
   }

@@ -3,10 +3,11 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 // Elevated surface freight crossing the south approach. Both ends turn beyond the map.
+export const railZ = 310
 export function buildMarsRail(park: T.Group) {
   const train = new T.Group(),
     track = new T.Group()
-  track.position.z = train.position.z = 310
+  track.position.z = train.position.z = railZ
   train.position.y = 24
   train.name = 'Ares ore express'
   park.add(train, track)

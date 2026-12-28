@@ -1,4 +1,4 @@
-const TARGET_URL = 'http://localhost:5196/'
+const TARGET_URL = process.env.NEON_URL || 'http://127.0.0.1:5196/'
 const { chromium } = require('playwright')
 const assert = require('node:assert/strict')
 ;(async () => {
@@ -22,7 +22,7 @@ const assert = require('node:assert/strict')
     })
     await p.goto(TARGET_URL)
     await p.waitForSelector('#load', { state: 'detached' })
-    await p.tap('#pause')
+    await p.waitForSelector('#displayRig canvas')
     const result = await p.evaluate(async () => {
       const src = (n) =>
         performance.getEntriesByType('resource').find((e) => e.name.includes('/src/' + n + '.ts'))
@@ -33,11 +33,12 @@ const assert = require('node:assert/strict')
       const { heat, crime, pedestrianAlert } = await import(src('pursuit'))
       const q = player.root.position
       const summary = []
+      // Aim inside the tree grates, where the sidewalk streams now bend.
       for (const [x, z, reverse] of [
-        [12.05, 24, false],
-        [-12.05, 60, false],
-        [13.81, 126, true],
-        [-12.05, 24, true],
+        [13.35, 24, false],
+        [-13.35, 60, false],
+        [13.35, 126, true],
+        [-13.35, 24, true],
       ]) {
         keys.clear()
         reset(false, 247, { x, z })

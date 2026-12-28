@@ -148,7 +148,6 @@ export function advanceBlasts(dt: number, blast: (index: number) => void, drop: 
 export const delay = 2.45
 export function gap(s: number, margin = 0) {
   return (
-    paradise.active &&
     spans.some((b) => b.age >= delay && s >= b.first * unit - margin && s < b.end * unit + margin)
   )
 }
@@ -156,3 +155,36 @@ export function score(towers: number, objects: number) {
   return paradise.points + 350 * towers + 15 * objects
 }
 export const reward = (n: number) => (n >= goal ? 1500 + Math.floor(n / 4) : 0)
+
+// Free-roam failures share deck geometry and collision limits with Paradise,
+// but must never advance its timers, objectives or rewards.
+export function fractureDeck(s: number) {
+  if (paradise.active) return false
+  const b = spans.find(b => b.age < 0 && Math.abs(s - b.center) <= 9 * unit)
+  if (!b) return false
+  b.age = 0
+  return true
+}
+export function advanceDeck(dt: number, crack: (s: number, side: number) => void, drop: (index: number) => void) {
+  if (paradise.active) return
+  for (let i = 0; i < spans.length; i++) {
+    const b = spans[i]
+    if (b.age < 0 || b.age >= delay + 3) continue
+    const before = b.age
+    b.age += dt
+    for (let j = 1; j <= 4; j++) {
+      const t = delay * j / 5
+      if (before < t && b.age >= t) crack(b.center + (j - 2.5) * 3 * unit, j % 2 ? -1 : 1)
+    }
+    if (before < delay && b.age >= delay) drop(i)
+  }
+}
+export function bridgeClearance(s: number, dir: number) {
+  let room = Infinity
+  for (const b of spans) {
+    if (b.age < 0) continue
+    const distance = ((dir > 0 ? b.first : b.end) * unit - s) * dir
+    if (distance >= 0) room = Math.min(room, Math.max(0, distance - 7))
+  }
+  return room
+}

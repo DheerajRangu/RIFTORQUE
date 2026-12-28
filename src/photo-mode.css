@@ -1,0 +1,61 @@
+#cameraStudio {
+  position: fixed;
+  inset: 0 1rem 0 auto;
+  margin: auto 0;
+  background: #07141deb;
+  color: #fff;
+  padding: 18px;
+  border: 1px solid #ccd7ff55;
+  border-radius: 14px;
+  width: min(302px, 85vw);
+  max-height: 90dvh;
+  overflow: auto;
+  touch-action: pan-y;
+  font: 600 14px Barlow;
+}
+#cameraStudio::backdrop {
+  background: transparent;
+  backdrop-filter: none;
+}
+#cameraStudio label {
+  display: grid;
+  grid-template-columns: 90px 1fr 35px;
+  align-items: center;
+  gap: 5px;
+  margin: 10px 0;
+}
+#cameraStudio :is(input, select) {
+  width: 100%;
+  accent-color: #ffc765;
+  touch-action: auto;
+}
+#cameraStudio :is(select, button) {
+  padding: 9px;
+  border: 0;
+  border-radius: 5px;
+  font: 600 14px Barlow;
+  color: #122530;
+  background: #e2ebef;
+}
+#cameraStudio #takePhoto {
+  background: #ffc765;
+  margin-right: 9px;
+}
+#hud.compactHints footer {
+  display: none !important;
+}
+#hud #hintToggle {
+  position: absolute;
+  left: var(--side);
+  bottom: 1vh;
+  padding: 2px 9px;
+  background: #07141dc4;
+  color: #eee;
+  font: 600 11px Barlow;
+  pointer-events: auto;
+}
+@media (pointer: coarse), (max-width: 1099px), (max-height: 639px) {
+  #hud #hintToggle {
+    display: none;
+  }
+}

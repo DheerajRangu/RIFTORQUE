@@ -1,3 +1,17 @@
+import {lanternStreet,machiya} from './old-town'
+import {airfield} from './airfield'
+import {highlands,mountainClock} from './highlands'
+import {eastEdge} from './metro-map'
+import { pierSix,depots } from './pier-six'
+import { flyover, concourse, rollingStock } from './skyrail'
+import { shuttleX } from './sky-link'
+import {upstairs, workshop, strip} from './akari'
+import {fleet} from './marina-fleet'
+import { customs } from './customs'
+import { serviceVehicle } from './transit'
+import { dropped, travel } from './quay'
+import { entrances } from './kasumi-station'
+import { nightMarket, sailClub, platforms, cargoTerminal, mountainPass, controlTower, shrinePath } from './district-details'
 import * as T from 'three'
 import { boroughs } from './boroughs'
 import { mixedStreets, freight } from './borough-art'
@@ -45,6 +59,7 @@ const skin = Array.from({ length: 16 }, (_, i) => {
 })
 type Box = [number, number, number, number, number, number, number?]
 export const cityWalls: Box[] = []
+export const linkWalls: [...Box, number?][] = []
 // Static details share instanced geometry. Each district can be culled as a unit.
 export class SetPiece extends T.Group {
   private parts = new Map<T.Material, Map<T.BufferGeometry, { matrix: T.Matrix4; color: number }[]>>()
@@ -112,7 +127,9 @@ export class SetPiece extends T.Group {
     ctx.font = 'bold 73px sans-serif'
     ctx.textAlign = 'center'
     ctx.fillText(text, 256, 89, 462)
-    this.addPart(sides, new T.MeshBasicMaterial({ map: texture(ctx) }), 0xffffff, ...b)
+    const map = texture(ctx)
+    map.anisotropy = mobile ? 2 : 4
+    this.addPart(sides, new T.MeshBasicMaterial({ map }), 0xffffff, ...b)
   }
   tree(x: number, y: number, z: number, h: number, flower = false) {
     if (flower) {
@@ -140,6 +157,8 @@ export class SetPiece extends T.Group {
   }
 }
 function homes(group: SetPiece) {
+  shrinePath(group)
+  lanternStreet(group,cityWalls)
   for (const s of [-1, 1])
     for (const row of [0, 1]) {
       const mid = -720 - row * 160
@@ -151,6 +170,7 @@ function homes(group: SetPiece) {
           h = 6.2 + Math.cos(i * 13 + s) * 0.71
         if (s === 1 && i >= 0 && i <= 3 && row === 0) continue
         const a = (-s * Math.PI) / 2
+        machiya(group,x,h,z,s,i)
         group.tile(6, x, h * 0.5, z, 11.4, h, 11.3, a)
         group.tile(i === -3 ? 5 : i === 1 ? 2 : 4, x - s * 5.69, 1.62, z, 10.95, 3, 0.16, a)
         cityWalls.push([x, h / 2, z, 11.4, h, 11.25])
@@ -161,7 +181,7 @@ function homes(group: SetPiece) {
         group.box(iron, x, h + 1.5, z, 0.43, 0.42, 11.86)
         group.box(wood, x - s * 5.98, 3.23, z, 1.11, 0.18, 11.3)
         for (const k of [-1, 1]) group.box(wood, x - s * 5.93, 1.6, z + k * 5.39, 0.18, 3.2, 0.18)
-        if (i % 3 === 0) group.tree(-320 + s * 14.35, 0, z, 6.92, true)
+        if (i % 3 === 0 && (z< -780 || z> -708)) group.tree(-320 + s * 14.35, 0, z, 6.92, true)
         if (i % 2 === 0) {
           group.box(0x625f55, -320 + s * 12, 4.5, z, 0.22, 9, 0.22)
           group.box(iron, -320 + s * 12, 8.4, z, 1.72, 0.12, 0.1)
@@ -169,6 +189,7 @@ function homes(group: SetPiece) {
             group.box(iron, -320 + s * 12 + k * 0.74, 8.57, z + 11.75, 0.039, 0.039, 23.5)
         }
         for (let n = 0; n < 3; n++) {
+          if(s===1 && n===0 && row===1)continue
           group.tile(n === 1 ? 4 : 6, site + s * (n * 33 - 29), 4, z, 10, 8, 28, a)
           group.tile(7, site + s * (n * 33 - 29), 8.24, z, 11, 0.46, 30, a)
           cityWalls.push([site + s * (n * 33 - 29), 4, z, 28, 8, 10])
@@ -187,22 +208,22 @@ function homes(group: SetPiece) {
     [5.72, 10, iron],
   ])
     group.box(c, -304, y, -696, 0.86, 0.43, d)
-  for (let n = 0; n < 3; n++) {
-    group.tile(4, -284, n * 3 + 1.5, -696, 15 - n * 3, 3, 18 - n * 3)
-    group.tile(7, -284, n * 3 + 3, -696, 18 - n * 3, 0.73, 22 - n * 3)
+  cityWalls.push([-284, 6.5, -696, 15, 13, 18])
+  for (let i = 0; i < 28; i++){
+    const x=-292+14*Math.sin(i), z=-697+18*Math.cos(i)
+    if(Math.abs(z+696)>10)group.tree(x,0,z,6+2*Math.sin(7*i),i%3===0)
   }
-  cityWalls.push([-284, 5, -696, 15, 10, 18])
-  for (let i = 0; i < 28; i++)
-    group.tree(-292 + 14 * Math.sin(i), 0, -697 + 18 * Math.cos(i), 6 + 2 * Math.sin(7 * i))
 }
 function alley(g: SetPiece) {
+  nightMarket(g)
+  strip(g)
   for (const s of [-1, 1]) {
     const a = (-s * Math.PI) / 2
     for (let i = 0; i < 16; i++) {
       const z = 805 + i * 10,
         x = -240 + 18 * s
       const h = 14 + 2 * ((i + 3 * s + 6) % 4)
-      if (s === 1 && i === 11) {
+      if ((s === 1 && i === 11) || (s === -1 && i === 4)) {
         // Recessed drive-in bay. The rolling shutter retracts into the lintel.
         g.tile(8, x, h / 2 + 2.3, z, 10, h - 4.6, 25, a)
         g.box(iron, x, 4.55, z, 25, 0.15, 10)
@@ -211,17 +232,18 @@ function alley(g: SetPiece) {
           g.box(0x867967, x, 1.6, z + k * 4.71, 24.92, 2.82, 0.065)
           g.lit(gold, x, 1.14, z + k * 4.66, 24.7, 0.14, 0.042)
         }
-        g.tile(9, -210, 2.3, z, 10, 4.6, 1, a)
-        cityWalls.push([x, 6, z, 25, 2.8, 10], [-210, 2.3, z, 1, 4.6, 10])
+        workshop(g,s,z)
+        cityWalls.push([x, (h+4.6)/2, z, 25, h-4.6, 10], [-240+s*30, 2.3, z, 1, 4.6, 10])
         for (const k of [-1, 1]) {
           g.box(iron, x, 2.3, z + k * 4.87, 25, 4.6, 0.25)
           cityWalls.push([x, 2.3, z + k * 4.87, 25, 4.6, 0.25])
           g.lit(0xe7fcff, x, 4.44, z + k * 2, 21, 0.08, 0.19)
-          g.lit(gold, -225, 0.045, z + k * 2.3, 10, 0.05, 0.12)
+          g.lit(gold, -240+15*s, 0.045, z + k * 2.3, 10, 0.05, 0.12)
         }
-        g.sign('P   /   GARAGE', '#142429', '#a8f4eb', -234.75, 5.61, z, 9, 1.8, 0.36, a)
+
         continue
       }
+      upstairs(g,s,i,z,h)
       g.tile(8, x, h / 2, z, 9.97, h, 25, a)
       g.tile([0, 2, 4, 9, 3, 5][(i + s + 6) % 6], x - 12.52 * s, 2.1, z, 9.82, 4.2, 0.14, a)
       cityWalls.push([x, h / 2, z, 25, h, 10])
@@ -246,6 +268,8 @@ function alley(g: SetPiece) {
   g.sign('MIDNIGHT   •   88', '#140f1f', '#ffa1d5', -240, 5.43, 836, 9.6, 1.8, 0.28)
 }
 function heights(g: SetPiece) {
+  mountainPass(g)
+  highlands(g,cityWalls)
   // Paired edges share the same height samples as the car. A continuous
   // triangle strip avoids steps and open joints on the switchbacks.
   const paving = canvas(512, 512)
@@ -312,13 +336,12 @@ function heights(g: SetPiece) {
     const x = (p.x + q.x) / 2,
       y = (p.y + q.y) / 2,
       z = (p.z + q.z) / 2
-    const turn = Math.atan2(q.x - p.x, 5),
-      len = Math.hypot(q.x - p.x, 5)
-    const pitch = Math.atan2(p.y - q.y, len)
     const tunnel = i > 36 && i < 49
-    g.tile(14, x, y / 2 - 2, z, 24.12, y + 0.47, 5.16)
+
     for (const s of [-1, 1]) {
-      const X = x + s * 11.46
+      const left=p.x+s*(s<0?11.46:eastEdge(p.z)-.04)
+      const right=q.x+s*(s<0?11.46:eastEdge(q.z)-.04)
+      const X=(left+right)/2,turn=Math.atan2(right-left,5),len=Math.hypot(right-left,5),pitch=Math.atan2(p.y-q.y,len)
       g.box(0x878b89, X, y + 0.71, z, 0.22, 0.35, len + 0.4, turn, 0, pitch)
       g.box(iron, X, y - 0.6, z, 0.16, 2.54, 0.17)
       if (i % 2 === 0) g.lit(gold, X - s * 0.16, y + 0.87, z, 0.1, 0.13, 0.18)
@@ -326,16 +349,6 @@ function heights(g: SetPiece) {
       if (tunnel) {
         g.tile(14, x + s * 19, y + 4, z, 10, 13, 5.3)
         g.lit(gold, x + s * 5, y + 9.63, z, 1, 0.17, 2)
-      } else {
-        const rise = s < 0 ? 11 + 5 * Math.sin(i * 0.18) : 0
-        const h = y + rise
-        g.tile(14, x + 21 * s, h / 2 - 1.64, z, 12, h + 0.42, 5.35)
-        if (i % 2 === 0) g.tree(x + s * 17, h - 2, z, 10 + 3 * Math.sin(i * 9))
-        if (i % 9 === 0) {
-          g.tile(12, x + s * 31, h + 2, z, 14, 5, 12, -s * Math.PI * 0.5)
-          g.box(iron, x + s * 31, h + 4.62, z, 16, 0.41, 13)
-          g.tile(14, x + s * 31, h / 2 - 0.19, z, 15, h, 13)
-        }
       }
     }
     if (tunnel) {
@@ -343,23 +356,8 @@ function heights(g: SetPiece) {
       cityWalls.push([x, y + 11, z, 30, 2, 5.4])
     }
   }
-  for (let j = 0; j < 420; j++) {
-    const x = -1900 + Math.abs(Math.sin(j * 78.922)) * 901,
-      z = -1900 + ((j * 173) % 909)
-    if (Math.abs(x - ridge(z).x) < 38) continue
-    g.tree(x, 0, z, 9 + 9 * Math.cos(j) ** 2)
-  }
 }
 const parasol = new T.ConeGeometry(2.7, 0.93, 10)
-// Taper each deck towards a pointed bow. Share the same indexed shell
-// between berths and vary the deck plan and cabin count.
-const hull = sides.clone()
-for (let i = 0; i < hull.attributes.position.count; i++) {
-  const p = hull.attributes.position
-  if (p.getZ(i) < 0) p.setX(i, p.getX(i) * 0.07)
-  if (p.getY(i) < 0) p.setX(i, p.getX(i) * 0.72)
-}
-hull.computeVertexNormals()
 const rim = new T.TorusGeometry(0.33, 0.025, 6, 20).rotateY(Math.PI / 2)
 function bicycle(i: number) {
   const g = new SetPiece()
@@ -382,31 +380,33 @@ function bicycle(i: number) {
   return g
 }
 function waterfront(g: SetPiece) {
-  // The original bay surface is sixteen metres below the elevated quay.
-  for (let i = 0; i < 7; i++) {
-    const z = 254 + 39 * i,
-      x = 703 + (i % 3) * 4
-    g.box(wood, 682, -13.91, z + 16, 56, 0.88, 2.4)
-    g.box(iron, 669, -7, z, 1.4, 15, 1.4)
-    g.addPart(hull, paint, i % 2 ? white : 0x264357, x, -14, z - 14, 10, 3.8, 11)
-    g.addPart(hull, paint, white, x, -12.08, z - 14, 10.29, 0.18, 11)
-    g.lit(gold, x, -11.87, z - 19, 0.2, 0.27, 0.2)
-    for (let j = 0; j < 3; j++) {
-      const w = 10 - j * 2.33,
-        d = j ? 24 - j * (3 + (i % 3)) : 19
-      const offset = j === 0 ? 1 : i % 3
-      g.box(j === 0 && i % 2 === 0 ? 0x264357 : white, x, -14.55 + j * 2.07, z + offset, w, 2.12, d)
-      g.box(0x192e40, x, -13.83 + j * 2.07, z + offset, w + 0.16, 0.61, d + 0.17)
-      g.box(white, x, -13.39 + j * 2.07, z + offset, w + 0.52, 0.22, d + 0.64)
+  sailClub(g)
+  for(const z of [277,349,421,493])cityWalls.push([666,2.28,z,7,4.56,14])
+  g.name='Royal Marina'
+  for(let i=0;i<7;i++){
+    const z=273.5+i*39
+    g.box(wood,691,-14.96,z,43,.62,2.45)
+    for(let j=0;j<7;j++){
+      const x=672+j*6.4
+      g.box(iron,x,-15.2,z,0.41,4.7,.41)
+      g.lit(gold,x,-12.83,z,.32,.25,.32)
+      g.box(0xb68c6b,x+2.9,-14.63,z,5.68,.08,2.32)
     }
-    g.box(white, x, -8.1, z, 4.8, 1.06, 9)
-    g.box(white, x, -7.45, z, 6, 0.28, 13)
-    g.box(iron, x, -3.6, z, 0.17, 7, 0.17)
-    if (i % 2 === 0) g.box(white, x, 1, z, 0.13, 18, 0.13)
   }
   for (let n = 0; n < 9; n++) {
     const z = 241 + 36 * n
-    g.box(sandstone, 662, -6, z, 17, 12, 35.98)
+    g.box(sandstone, 661.5, -8.5, z, 18, 17, 35.98)
+    // The retaining wall is visible from the launch and from the slalom.
+    g.box(iron,670.62,-14.3,z,.32,4.3,36)
+    g.box(wood,670.86,-12.23,z,.59,.32,36)
+    g.box(iron,670.81,-1.08,z,.76,1.26,36)
+    for(const dz of [-14,-7,0,7,14]){
+      g.box(0x746b63,670.85,-6.52,z+dz,.99,12.96,1.34)
+      g.box(iron,671.21,-12.7,z+dz,.7,7.8,.82)
+      g.lit(gold,671.4,-3.6,z+dz,.13,1.8,.21)
+    }
+    for(const dz of [-.55,.55])g.box(0xd49439,670.94,-7.3,z+3+dz,.13,15.2,.13)
+    for(let rung=0;rung<24;rung++)g.box(0xd49439,670.94,-.42-rung*.61,z+3,.14,.075,1.13)
     g.box(iron, 670, 0.56, z, 0.14, 1.12, 36)
     g.lit(gold, 669.82, 1.2, z, 0.17, 0.073, 36)
     for (const k of [-1, 1]) {
@@ -418,34 +418,40 @@ function waterfront(g: SetPiece) {
     for (let j = 0; j < 12; j++) g.box(0x786d63, 662, 0.014, z - 17.91 + j * 3, 15.9, 0.019, 0.035)
     g.box(blue, 658, 0.023, z, 4, 0.022, 35.99)
     for (let j = 0; j < 6; j++) g.box(white, 658, 0.04, z - 17 + j * 6, 0.092, 0.012, 2.56)
-    g.box(wood, 663, 0.54, z, 3, 0.12, 0.87)
-    g.addPart(round, paint, iron, 663, 1.67, z, 0.083, 3.35, 0.083)
-    g.addPart(parasol, paint, n % 2 ? 0xe1c0a1 : 0xf1e9d5, 663, 3.44, z, 1, 1, 1)
-    for (let s of [-1, 1]) g.box(wood, 663, 0.3, z + s * 1.24, 2.45, 0.55, 0.46)
+    if(n%2)continue
+    g.box(wood, 663.6, 0.54, z, 3, 0.12, 0.87)
+    g.addPart(round, paint, iron, 663.6, 1.67, z, 0.083, 3.35, 0.083)
+    g.addPart(parasol, paint, n % 2 ? 0xe1c0a1 : 0xf1e9d5, 663.6, 3.44, z, 1, 1, 1)
+    for (let s of [-1, 1]) g.box(wood, 663.6, 0.3, z + s * 1.24, 2.45, 0.55, 0.46)
   }
 }
 function harbour(g: SetPiece) {
-  // Cargo steamer moored alongside the red gantries.
-  g.box(0x772f23, 756, -14.5, -168, 32, 10, 171)
-  g.box(iron, 756, -8.34, -168, 32.7, 5.85, 173)
+  cargoTerminal(g)
+  pierSix(g,cityWalls)
+  // Cargo steamer moored outside the customs pier, clear of the office foundations.
+  g.box(0x772f23, 821, -14.5, -168, 32, 10, 171)
+  g.box(iron, 821, -8.34, -168, 32.7, 5.85, 173)
   for (let i = -5; i <= 5; i++)
     for (let j = -2; j <= 2; j++)
       for (let k = 0; k < 2 + ((i * i + j * j) % 3); k++)
-        g.tile(10, 756 + 5.72 * j, -4 + k * 3, -158 + i * 12.64, 12.4, 2.96, 5.61, Math.PI / 2)
+        g.tile(10, 821 + 5.72 * j, -4 + k * 3, -158 + i * 12.64, 12.4, 2.96, 5.61, Math.PI / 2)
   for (let i = 0; i < 4; i++) {
-    g.box(white, 756, -3 + 3.72 * i, -235, 26, 3.8, 19)
-    g.box(iron, 756, -2 + 3.72 * i, -235, 26.24, 1.31, 19.21)
+    g.box(white, 821, -3 + 3.72 * i, -235, 26, 3.8, 19)
+    g.box(iron, 821, -2 + 3.72 * i, -235, 26.24, 1.31, 19.21)
   }
-  g.box(rust, 756, 13, -237, 7, 13, 6)
+  g.box(rust, 821, 13, -237, 7, 13, 6)
   g.box(0x615c53, 690, -8, -200, 76, 15.9, 305)
   for (let i = 0; i < 14; i++) {
     if (i % 3 === 2) continue
     const z = -69 - i * 20
+    if(depots.some(center=>Math.abs(center-z)<19))continue
     g.tile(10, 658, 1.71, z, 11, 3.4, 4.6, -Math.PI / 2)
     if (i % 4 === 0) g.tile(11, 658, 5.07, z, 11, 3.2, 4.58, -Math.PI / 2)
   }
 }
 function skyport(g: SetPiece) {
+  airfield(g,cityWalls)
+  controlTower(g)
   const { x, y, z } = pad
   g.box(iron, x, y - 1.54, z, 40, 3, 44)
   g.box(0x565c61, x, y - 0.12, z, 39, 0.24, 43)
@@ -483,6 +489,8 @@ function skyport(g: SetPiece) {
   g.sign('SKYPORT   /   03', '#1d3245', '#abfff3', x + 50, y + 14.3, z + 5, 21, 4, 0.24)
 }
 function station(g: SetPiece) {
+  platforms(g)
+  concourse(g)
   // Twin station concourses flank the east-west deck.
   for (const s of [-1, 1]) {
     const x = -320 + 17 * s
@@ -518,18 +526,7 @@ function express(g: SetPiece) {
     g.box(iron, x, 16.21, 0, 7, 0.36, 2.33)
   }
 }
-function crossing(g: SetPiece) {
-  for (const s of [-1, 1]) {
-    const X = s * 14
-    for (let j = 0; j < 10; j++) g.box(0x727478, X, 1.46, 20 - j * 0.36, 2.25, 2.91, 0.33)
-    g.box(iron, X, 3, 18.3, 3, 0.28, 5.2)
-    g.sign('地下鉄   M', '#215787', '#ffffff', X, 2.78, 21.09, 3.36, 0.88, 0.18)
-    g.lit(gold, X, 1.33, 20.78, 1.71, 2.08, 0.13)
-    g.box(0x172934, X, 1.2, 20.87, 1.57, 1.89, 0.08)
-    cityWalls.push([X, 1.49, 18.3, 2.25, 2.98, 4.1])
-  }
-}
-export function streetscape(parent: T.Scene) {
+export async function streetscape(parent: T.Scene, pause: () => Promise<void>) {
   const sites: { g: SetPiece; x: number; z: number; r: number }[] = []
   function site(x: number, z: number, r: number, build: (g: SetPiece) => void) {
     const g = new SetPiece()
@@ -539,7 +536,14 @@ export function streetscape(parent: T.Scene) {
     sites.push({ g, x, z, r })
     return g
   }
-  for (const b of boroughs) site(b.x, b.z, 585, (g) => mixedStreets(g, b, cityWalls))
+  let deadline = performance.now() + 12
+  for (const b of boroughs) {
+    site(b.x, b.z, 585, (g) => mixedStreets(g, b, cityWalls))
+    if (performance.now() >= deadline) {
+      await pause()
+      deadline = performance.now() + 12
+    }
+  }
   const engine = site(-1600, -560, 570, freight)
   site(-320, -800, 490, homes)
   const arcade = site(-240, 880, 350, alley)
@@ -547,37 +551,95 @@ export function streetscape(parent: T.Scene) {
   shutter.scale.set(9.7, 4.58, 0.13)
   shutter.rotation.y = -Math.PI / 2
   shutter.position.set(-234.5, 2.29, 915)
-  arcade.add(shutter)
+  const westShutter=shutter.clone()
+  westShutter.position.set(-245.5,2.29,845)
+  arcade.add(shutter,westShutter)
   site(-1440, -1440, 990, heights)
   const promenade = site(640, 394, 590, waterfront)
+  cityWalls.push([666.5,6.27,421,6,3.08,10.4])
+  const floatYachts = fleet(promenade)
   const riders = Array.from({ length: mobile ? 3 : 5 }, (_, i) => {
     const g = bicycle(i)
     promenade.add(g)
     return g
   })
   site(730, -172, 660, harbour)
+  site(665, -7, 405, (g) => {
+    g.name = 'Tideway customs'
+    customs(g, cityWalls)
+    const van = serviceVehicle('delivery')
+    van.position.set(658.5, 0.03, 6.2)
+    g.add(van)
+    cityWalls.push([658.5, 1.4, 6.2, 2.3, 2.8, 5.3])
+  })
   site(pad.x, pad.z, 830, skyport)
-  site(0, 0, 280, crossing)
+  const stairDetails = new SetPiece()
+  // The visible stair opening must always have its shell, even from flight.
+  site(0, 18.3, Infinity, (g) => entrances(g, stairDetails))
+  for (const x of [-14, 14]) cityWalls.push([x, 1.49, 18.3, 2.25, 2.98, 4.1])
+  stairDetails.build()
+  parent.add(stairDetails)
+  sites.push({g:stairDetails,x:0,z:18.3,r:95})
+  site(-320,-320,540,g=>flyover(g,linkWalls))
   const terminal = site(-320, -358, 380, station)
   const train = new SetPiece()
   express(train)
+  rollingStock(train)
   train.build()
+  const doorMaterial = new T.MeshPhysicalMaterial({
+      color: '#253740',
+      metalness: 0.38,
+      roughness: 0.24,
+      clearcoat: 0.72,
+    }),
+    doorGlass = new T.MeshBasicMaterial({ color: '#72d8df' })
+  const doorPanels = new T.InstancedMesh(new T.BoxGeometry(0.49, 2.22, 0.055), doorMaterial, 40)
+  const doorPanes = new T.InstancedMesh(new T.PlaneGeometry(0.31, 1.08), doorGlass, 40)
+  const doors: { x: number; side: number; leaf: number }[] = []
+  for (let car = -2; car <= 2; car++)
+    for (const doorway of [-3, 3])
+      for (const side of [-1, 1])
+        for (const leaf of [-1, 1])
+          doors.push({ x: car * 12 + doorway * 1.235 + leaf * 0.247, side, leaf })
+  doorPanels.count = doorPanes.count = doors.length
+  for (const mesh of [doorPanels, doorPanes]) {
+    mesh.layers.enable(3)
+    mesh.layers.enable(5)
+    mesh.frustumCulled = false
+    train.add(mesh)
+  }
+  const doorDummy = new T.Object3D()
   parent.add(train)
-  const loads = gantries.map(() => {
+  let lastOpening = -1
+  const loads = gantries.map((_, i) => {
     const load = new SetPiece()
-    load.tile(10, 0, 0, 0, 10, 3, 3)
-    for (const s of [-1, 1]) load.box(iron, s * 4, 7, 0, 0.085, 14, 0.085)
+    load.name = 'Quay load ' + i
+    load.tile(i % 2 ? 11 : 10, 0, 0, 0, 10, 3, 3)
+    load.box(iron, 0, 1.59, 0, 9.7, 0.19, 2.8)
+    for (const s of [-1, 1]) {
+      load.box(0xd08d29, s * 4.6, 1.76, 0, 0.65, 0.36, 3)
+      load.lit(gold, s * 4.6, 1.85, 1.51, 0.26, 0.15, 0.04)
+    }
     load.build()
-    parent.add(load)
-    return load
+    const cables = new SetPiece()
+    for (const s of [-1, 1])
+      for (const d of [-1, 1]) cables.box(iron, s * 4.45, 0.5, d * 1.18, 0.083, 1, 0.083)
+    for (const side of [-1, 1]) cables.box(iron, side * 4.45, 1, 0, 0.51, 0.044, 4.25)
+    cables.build()
+    parent.add(load, cables)
+    return { load, cables, lastAge: -1 }
   })
   return (t: number, hour: number, p: T.Vector3) => {
+    mountainClock(t)
     localTime.hour = hour
     const distance = Math.hypot(Math.max(0, -235 - p.x), p.z - 915)
     shutter.position.y = 2.29 + 4.6 * T.MathUtils.smoothstep(23 - distance, 0, 14)
+    const westDistance=Math.hypot(Math.max(0,p.x+245),p.z-845)
+    westShutter.position.y=2.29+4.6*T.MathUtils.smoothstep(23-westDistance,0,14)
     const limit = mobile ? 0.81 : 1
     for (const { g, x, z, r } of sites) g.visible = (x - p.x) ** 2 + (z - p.z) ** 2 < (r * limit) ** 2
     engine.position.set(-1554 + 50 * Math.sin(t * 0.31), 19.4, -560)
+    if (promenade.visible) floatYachts(t,p)
     if (promenade.visible)
       riders.forEach((r, i) => {
         const u = (t * 5 + 115 * i + 64) % 536
@@ -594,15 +656,45 @@ export function streetscape(parent: T.Scene) {
     terminal.visible &&= !brokenSpans.has(railId(-320, -358))
     train.visible = terminal.visible
     const phase = t % 20
-    train.position.set(
-      -320 + (phase < 6 ? -58 * (1 - phase / 6) ** 2 : phase < 11 ? 0 : 58 * ((phase - 11) / 9) ** 2),
-      0,
-      -358,
-    )
-    loads.forEach((load, i) => {
+    train.position.set(shuttleX(t),0,-358)
+    const opening = T.MathUtils.smoothstep(phase, 5.62, 6.16) * (1 - T.MathUtils.smoothstep(phase, 10.78, 11.08))
+    if (terminal.visible && opening !== lastOpening) {
+    lastOpening = opening
+    doors.forEach(({ x, side, leaf }, i) => {
+      const shifted = x + leaf * 0.46 * opening
+      doorDummy.position.set(shifted, 14.35, side * 1.54)
+      doorDummy.rotation.set(0, 0, 0)
+      doorDummy.scale.set(1, 1, 1)
+      doorDummy.updateMatrix()
+      doorPanels.setMatrixAt(i, doorDummy.matrix)
+      doorDummy.position.set(shifted, 14.37, side * 1.574)
+      doorDummy.rotation.set(0, side < 0 ? Math.PI : 0, 0)
+      doorDummy.scale.set(1, 1, 1)
+      doorDummy.updateMatrix()
+      doorPanes.setMatrixAt(i, doorDummy.matrix)
+    })
+    doorPanels.instanceMatrix.needsUpdate = doorPanes.instanceMatrix.needsUpdate = true
+    }
+    loads.forEach((rig, i) => {
+      const { load, cables } = rig
       const crane = gantries[i]
-      load.visible = crane.age < 0 && p.x > 315 && Math.abs(p.z - crane.z) < 450
-      load.position.set(699 + 9 * Math.sin(0.29 * t + i), 4 + 4 * Math.cos(0.62 * t + i), crane.z)
+      const attached = crane.age < 0
+      load.visible = p.x > 315 && Math.abs(p.z - crane.z) < 450
+      cables.visible = load.visible && attached
+      if (!load.visible || (!attached && rig.lastAge === crane.age)) return
+      rig.lastAge = crane.age
+      if (attached) {
+        travel(crane, t, i)
+        load.position.set(crane.x, crane.y, crane.z)
+        load.rotation.z = 0
+        cables.position.set(crane.x, crane.y + 1.85, crane.z)
+        // The lower truss slopes upward from the shore end of the boom.
+        cables.scale.y = 18 + (crane.x - 666) * 0.043 - cables.position.y
+      } else {
+        const pose = dropped(crane, crane.age)
+        load.position.set(pose.x, pose.y, crane.z)
+        load.rotation.z = pose.roll
+      }
     })
   }
 }

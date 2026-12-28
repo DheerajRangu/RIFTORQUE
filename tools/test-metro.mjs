@@ -17,11 +17,38 @@ assert.equal(rushHour(17.5), true)
 assert.equal(rushHour(23), false)
 assert.equal(
   cityJobs.reduce((sum, j) => sum + j.reward, 0),
-  400,
+  735,
+)
+assert.deepEqual(
+  cityJobs.map((j) => j.district),
+  [0, 1, 2, 3, 4, 5, 6, 7],
 )
 assert.deepEqual(ridge(-960), { x: -1440, y: 0 })
 assert(Math.abs(ridge(-1920).y) < 0.001)
 const route = cityRoute()
+const drive = (x, z, speed = 0, green = false, safe = true) =>
+  route.visit({ x, z, y: 0 }, false, speed, 0.05, green, safe)
+drive(2, 38)
+drive(2, 15, 5, false)
+assert.equal(drive(2, -19, 7, true), -1)
+drive(2, 38)
+drive(2, 15, 5, true)
+assert.equal(drive(2, -19, 9, true), 0)
+drive(646, 446)
+drive(646, 360, 18)
+assert.equal(drive(646, 288, 9), -1)
+drive(646, 446)
+drive(646, 360, 14)
+assert.equal(drive(646, 288, 14), 2)
+for (let i = 0; i < 40; i++) assert.equal(drive(-317, -352), -1)
+drive(-317, -352, 4)
+assert.equal(Array.from({ length: 62 }, () => drive(-317, -352)).filter((i) => i === 3).length, 1)
+drive(-317, -661)
+drive(-317, -678, 5, false, false)
+assert.equal(drive(-317, -696), -1)
+drive(-317, -661)
+assert.equal(drive(-317, -696), 7)
+route.reset()
 function at(x, z, y = 0, air = false, speed = 0) {
   return route.visit({ x, y, z }, air, speed)
 }

@@ -46,9 +46,9 @@ export const challenges = [
   {
     name: 'Last Express',
     type: 'Station transfer',
-    description: 'Make three stops in 55 seconds. Brake on the orange prompt and wait for each pickup.',
-    silver: 38,
-    gold: 31,
+    description: 'Collect a stranded passenger in Kasumi and reach the SkyRail entrance before the next express departs.',
+    silver: 58,
+    gold: 45,
   },
   {
     name: 'Impact Lab',

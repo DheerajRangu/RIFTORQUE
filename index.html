@@ -17,6 +17,10 @@
 <section id="chaosBar" hidden><strong id="chaosTimer"></strong><span id="chaosTip"></span></section>
 <section id="escape90"  hidden><div><strong id="clock90"></strong><span id="goal90"></span></div><div id="charge90"></div><div id="danger90" hidden></div><div id="fuse90" hidden></div><div class="rail90"><i></i></div></section>
       <div id="cityNav" hidden><b id="turnHint"></b><span id="nextPlace"></span></div>
+      <div id="lanternLine" hidden></div>
+      <div id="skyLine" hidden></div>
+      <div id="freightLine" hidden></div>
+      <div id="alienLine" hidden></div><div id="huntLine" hidden></div><div id="meteorLine" hidden></div><div id="deathLine" hidden></div><div id="raidLine" hidden></div><div id="nightLine" hidden></div>
       <button id="enterVenue" hidden>Visit</button>
       <button id="tow">Tow now</button>
       <header>
@@ -112,7 +116,9 @@
         <canvas width="400" height="400" id="radar"></canvas>
         <div id="road">KASUMI AVE</div>
       </div>
+      <div id="performance" hidden></div>
       <div id="gauge">
+        <div id="revArc"></div><span id="revs"></span>
         <div id="pace"></div>
         <div id="speed">000</div>
         <div id="units"><i id="gear">N</i> KM/H</div>
@@ -121,6 +127,7 @@
           <div id="fuel"></div>
         </div>
       </div>
+      <button id="hintToggle">Hide keys</button>
       <footer>
         <kbd>W A S D</kbd> Drive <kbd>SPACE</kbd> Drift <kbd>SHIFT</kbd> Nitro <kbd>F</kbd> Flight
         <kbd>E Q</kbd> Altitude <kbd>C</kbd> Camera <kbd>R</kbd> Reset <kbd>V</kbd> Career
@@ -239,24 +246,30 @@
 <div><button id="truckKit0"></button><button id="truckKit1"></button><button id="truckKit2"></button></div>
 <button id="truckBack">Back to pit stop</button>
 </dialog>
-<dialog id="menu">
+<dialog id="bodyChoice" aria-labelledby="bodyQuestion">
+      <h2 id="bodyQuestion"></h2>
+      <p>Switching restarts the game and ends the current run. Saved career progress stays on this device.</p>
+      <button id="keepBody">Cancel</button>
+      <button id="changeBody">Switch &amp; restart</button>
+    </dialog>
+    <dialog id="menu">
       <small>RIFTORQUE &nbsp; / &nbsp; WORLDS</small>
       <h1>Pit stop</h1>
       <small id="frameRate">Drive for 5 seconds to measure FPS</small>
       <div id="records"></div>
-      <button id="outbreakMode">Zombie Apocalypse</button><button id="mayhemMode">Monster Truck Mayhem</button><button id="companyMenu">Criminal Empire</button><button id="takeMenu">City Takeover</button><button id="bossMenu">Boss Pursuits</button><button id="rescueMenu">Natural Disasters</button><button id="trainMode">The Unstoppable Train</button><button id="blackoutMode">Midnight Blackout</button><button id="volcanoMode">Volcano Apocalypse</button><button id="tsunamiMode">Tsunami Escape</button><button id="titanMode">Titan Pursuit</button><button id="skyjackMode">Skyjack</button><button id="cascadeMode">Cascade Run</button><button id="apocalypseMode">Project Apocalypse</button><button id="paradiseMode">Destruction Paradise</button><button id="heistMenu">Black Market Heists</button><button id="wantedMode">Most Wanted / 10★</button><button id="empireMenu">Underground / Crew races</button><button id="chaosMode">Chaos Mode / 7★</button><button id="worldMenu">World Tour / Maps</button><button id="mods">Workshop</button><button id="disaster90">Disaster Run</button><button id="last90">Last 90 Seconds</button>
+      <button id="huntMenu">Storm Hunters / Tornado Fury</button><button id="outbreakMode">Zombie Apocalypse</button><button id="mayhemMode">Monster Truck Mayhem</button><button id="companyMenu">Criminal Empire</button><button id="takeMenu">City Takeover</button><button id="bossMenu">Boss Pursuits</button><button id="meteorMenu">Meteor Apocalypse</button><button id="deathMenu">Death Highway</button><button id="rescueMenu">Natural Disasters</button><button id="trainMode">The Unstoppable Train</button><button id="blackoutMode">Blackout Protocol</button><button id="volcanoMode">Volcano Apocalypse</button><button id="tsunamiMode">Tsunami Escape</button><button id="titanMode">Titan Pursuit</button><button id="skyjackMode">Skyjack</button><button id="cascadeMode">Cascade Run</button><button id="apocalypseMode">Project Apocalypse</button><button id="paradiseMode">Destruction Paradise</button><button id="raidMenu">Highway Heist</button><button id="heistMenu">Black Market Heists</button><button id="alienMenu">Alien Invasion</button><button id="wantedMode">Most Wanted / 10★</button><button id="tunnelMenu">Midnight Underground</button><button id="empireMenu">Underground / Crew races</button><button id="chaosMode">Chaos Mode / 7★</button><button id="worldMenu">World Tour / Maps</button><button id="mods">Workshop</button><button id="disaster90">Disaster Run</button><button id="last90">Last 90 Seconds</button>
       <div id="sponsor" hidden>
         <button id="watchReward"></button><span id="adStatus" role="status"></span>
       </div>
       <button id="driveMenu">⚡ Overdrive / 60 s</button>
-      <button id="resume">Resume driving</button><button id="mirage">Stunts / Mirage Mile</button
+      <button id="resume">Resume driving</button><button id="roofRun">Skyline Relay / Roof jumps</button><button id="mirage">Stunts / Mirage Mile</button
       ><button id="manhunt">★★★★★ Manhunt</button><button id="showCars">Garage</button
       ><button id="mode">Career</button><button id="paint">Paint</button
       ><button id="camera">Camera</button><button id="climate">Weather</button
       ><button id="time">Time</button><button id="coast">Switch to Stormline</button
       ><button id="reset">Repair & return to start</button> <button id="assist">Lane assist</button
-      ><button id="photo">Hide HUD · tap to restore</button> <button id="quality">Graphics</button>
-      <button id="actionCam">Action cam</button><button id="travel">City map & fast travel</button>
+      ><button id="openStudio">Photo mode · Shift+H</button><button id="photo">Hide HUD · tap to restore</button> <button id="quality">Graphics</button><button id="carBody">Car body / Classic</button>
+      <button id="actionCam">Action cam</button><button id="bloodEffects">Blood effects</button><button id="travel">City map & fast travel</button>
       <button id="noticeButton">Privacy &amp; local saves</button>
       <button id="privacy" hidden>Ad privacy options</button>
       <p id="chaosStats"></p>
@@ -300,7 +313,7 @@
         / Q) to change altitude. Land over an open road or tap DIVE over deep water. Tow now (R) recovers
         a sinking car. In free flight, tap FOLD (Z) to drop, then OPEN (Z) to recover. A hard landing
         sends a shockwave through the street and damages your car. During a chase, hold the mirror button
-        (L) to look behind you. X repairs in free drive. M toggles sound. Esc pauses.
+        (L) to look behind you. X repairs in free drive. M toggles sound. Esc pauses. Press I for instant replay during free drive.
       </p>
     </dialog>
     <dialog id="dealer" aria-labelledby="carName">
@@ -351,8 +364,25 @@
         ><button id="free">Free drive</button>
       </div>
     </dialog>
+    <dialog id="instant" aria-label="Instant replay">
+      <canvas id="instantScreen"></canvas>
+      <header><strong>INSTANT REPLAY</strong><span id="instantSpeed"></span><button id="instantBack">Back</button></header>
+      <div class="instantTransport">
+        <input type="range" min="0" max="6000" step="1" id="instantSeek" aria-label="Replay position">
+        <div class="instantRow">
+          <button id="instantPlay">Pause</button>
+          <button id="instantHalf" aria-pressed="false">½ speed</button>
+          <span id="instantTime"></span>
+          <button id="instantReturn">Resume drive</button>
+        </div>
+      </div>
+    </dialog>
     <div id="playback" hidden>
       <b>● &nbsp; REPLAY</b><span id="replaySpeed"></span><button id="skip">Skip ›</button>
+      <div id="replayControls">
+        <button id="replayAngle">Camera · Orbit</button>
+        <button id="replayRate" aria-pressed="false">½ speed</button>
+      </div>
     </div>
     <section id="visit" hidden aria-label="Explore a venue">
       <div id="visitTitle"><small id="venueArea"></small><span id="venueName"></span></div>
@@ -360,21 +390,98 @@
       <div id="walkStick" aria-label="Move"><i></i></div>
       <div id="visitStatus"></div>
       <div id="walkHint">Drag to look around <span class="keyboard"> · WASD move · E interact · Esc return</span></div>
+      <button id="joinClubs" hidden>Street races ›</button>
+      <button id="launchLantern" hidden>Lantern Run</button>
+      <button id="launchSky" hidden>Skyport Sprint</button>
+      <button id="launchTrail" hidden>Drive Cedar Trail ›</button>
+      <button id="launchFreight" hidden>Truck pursuit · 180 CR</button>
+      <button id="launchBoat" hidden>Marina slalom</button>
+      <button id="helmLeft" hidden data-key="KeyA" aria-label="Steer left">‹</button>
+      <button id="helmRight" hidden data-key="KeyD" aria-label="Steer right">›</button>
       <button id="service" hidden>Use</button>
     </section>
+    <dialog id="lanternResults" aria-labelledby="lanternTitle">
+      <h2 id="lanternTitle">LANTERN RUN</h2>
+      <p id="lanternScore"></p>
+      <p id="lanternRecord"></p>
+      <button id="lanternAgain">Retry</button>
+      <button id="lanternTurn">Reverse course</button>
+      <button id="lanternExit">Return to Old Town</button>
+    </dialog>
+    <dialog id="skyResults" aria-labelledby="skyTitle">
+      <h2 id="skyTitle">SKYPORT SPRINT</h2>
+      <p id="skyScore"></p>
+      <button id="skyAgain">Fly again</button>
+      <button id="skyExit">Return to Pad 03</button>
+    </dialog>
+    <dialog id="alienBoard" aria-labelledby="alienTitle">
+      <h2 id="alienTitle">Alien Invasion</h2>
+      <p>Neon Coast · 60 seconds · 1,000 CR + bonuses</p>
+      <p>Fly straight north. Tap Pulse (B) when prompted to break at least three of four tractor locks. Staying in a beam for three seconds means capture.</p>
+      <p>Keep your starting altitude of 98 m and fly through the turquoise ring. All four locks earn an extra 300 CR.</p>
+      <button id="alienStart">Launch escape</button> <button id="alienExit">Free drive</button>
+    </dialog>
+    <dialog id="huntBoard" aria-labelledby="huntTitle">
+      <h2 id="huntTitle">Storm Hunters</h2>
+      <p>Kasumi · 65 seconds · 750 CR + bonuses</p>
+      <p>Drive north within 35 m of the tornado to scan it. Keep going to the turquoise shelter gate.</p>
+      <p>Dodge the red zones or use Pulse (B) for a 1.7-second shield. Each safe crossing adds 90 CR.</p>
+      <button id="huntStart">Chase storm</button>
+      <p>Tornado Fury · 50 seconds. Dodge four moving funnels or Pulse through the debris. Reach shelter for 950 CR plus 160 per safe crossing and 12 per second left.</p>
+      <button id="furyStart">Tornado Fury</button> <button id="huntExit">Free drive</button>
+    </dialog>
+    <dialog id="meteorBoard" aria-labelledby="meteorTitle">
+      <h2 id="meteorTitle">Meteor Apocalypse</h2>
+      <p>Bay Bridge · 7 impacts · 48 seconds</p>
+      <p>Reach the green gate. Dodge the orange circles and burning craters. Pulse (B) shields you from shockwaves and fire for 1.65 seconds. Recharge takes 3.4 seconds from activation.</p>
+      <p>Escape for 1,000 CR plus 120 per crater avoided and 10 per second left.</p>
+      <button id="meteorStart">Start evacuation</button> <button id="meteorExit">Free drive</button>
+    </dialog>
+    <dialog id="deathBoard" aria-labelledby="deathTitle">
+      <h2 id="deathTitle">Death Highway</h2>
+      <p>Bay Bridge · 6 collapsing spans · 78 seconds</p>
+      <p>Accelerate immediately. When the tankers ignite, keep above 110 km/h to beat the collapse. Use Pulse (B) against police and reach the turquoise exit.</p>
+      <p>900 CR for escaping, 75 per undamaged crossing and 10 per second left.</p>
+      <button id="deathStart">Run the bridge</button> <button id="deathExit">Free drive</button>
+    </dialog>
+    <dialog id="raidBoard" aria-labelledby="raidTitle">
+      <h2 id="raidTitle">Highway Heist</h2>
+      <p>Bay Bridge · 65 seconds · 800 CR + bonuses</p>
+      <p>Catch the marked truck. Press Pulse (B) within 39 m to steal the cargo. At 120+ km/h, the theft pulse takes out escorts within 46 m. Earn 150 CR each on delivery. A double triggers five stars.</p>
+      <p>Escape to the turquoise gate. Dodge barriers or Pulse within 39 m for 100 CR each. Every second left pays 10 CR.</p>
+      <button id="raidStart">Launch heist</button> <button id="raidExit">Free drive</button>
+    </dialog>
+    <dialog id="nightBoard" aria-labelledby="nightTitle">
+      <header><h2 id="nightTitle">AKARI / 88</h2><span id="baysFound"></span><button id="nightClose">Free drive</button></header>
+      <p id="nightResult"></p>
+      <div id="bay46" hidden><label>Garage 46 · Switch car <select id="bayCars"></select></label></div>
+      <section id="midnight">
+        <strong id="seriesName">MIDNIGHT SERIES</strong><span id="midPrize"></span>
+        <div id="midCrews"></div>
+        <p id="midBrief"></p>
+        <label>Entry <select id="midStake" aria-label="Choose race and stake"></select></label>
+        <button id="midStart">Race</button>
+      </section>
+
+      <div id="nightGrid">
+        <button id="nightDrag"><strong>Lantern Works</strong><small>Beat the ghost over 130 m in 5.80 s. Use nitro for a faster launch.</small><span id="nightPB0"></span></button>
+        <button id="nightStop"><strong>Shift 88</strong><small>Reverse route. Stop inside the green box for half a second within 10 s.</small><span id="nightPB1"></span></button>
+      </div>
+      <button id="nightCrew">Underground championship ›</button>
+    </dialog>
     <dialog id="atlas">
       <div>
         <small>FREE ROAM</small>
         <h1>City map</h1>
         <div class="mapActions"><button id="back">Back to game</button><button id="worldAtlas">World Tour ›</button></div>
-        <div id="routing"><button id="fast" aria-pressed="true">Fast travel</button><button id="routeMode" aria-pressed="false">Set GPS</button><button id="cruise" hidden>Drive all 14</button><button id="cancelNav" hidden>Clear</button></div>
-        <div class="mapMode"><button id="districtTab" aria-pressed="true">Districts</button><button id="portTab" aria-pressed="false">Classic</button><button id="mixedTab" aria-pressed="false">Worlds</button></div>
-        <div id="metroPorts"></div><div id="ports" hidden></div><div id="mixedPorts" hidden></div>
+        <div id="routing"><button id="fast" aria-pressed="true">Fast travel</button><button id="routeMode" aria-pressed="false">Set GPS</button><button id="districtRush">District Rush</button><button id="cruise" hidden>Drive all 14</button><button id="cancelNav" hidden>Clear</button></div>
+        <div class="mapMode"><button id="districtTab" aria-pressed="true">Districts</button><button id="crewTab" aria-pressed="false">Crews</button><button id="portTab" aria-pressed="false">Classic</button><button id="mixedTab" aria-pressed="false">Worlds</button></div>
+        <button id="crewPolice" hidden></button><div id="crewGrid" hidden></div><div id="metroPorts"></div><div id="ports" hidden></div><div id="mixedPorts" hidden></div>
         <p id="mapNote">Travel rebuilds the city, ends events and forfeits the pursuit bonus.</p>
       </div>
       <canvas width="1140" height="720" id="chart"></canvas>
     </dialog>
-    <div id="load">RIF<strong>TORQUE</strong><small>W O R L D S</small></div>
+    <div id="load"><div>RIF<strong>TORQUE</strong></div><progress aria-label="Startup stages" max="8" value="0"></progress><small id="loadingText" role="status">Preparing city</small></div>
     <script type="module" src="/src/entry.ts"></script>
   </body>
 </html>

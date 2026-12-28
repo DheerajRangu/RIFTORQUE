@@ -1,59 +1,8 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { profile, build } from './figure'
 import { run as s, zone, horde } from './outbreak-rules'
 import { glow } from './car'
 
-// Author connected joint sections in metres. Each section is shared by the entire crowd.
-type Ring = [number, number, number, number?]
-function profile(rows: Ring[], n = 12) {
-  const xyz: number[] = [],
-    idx: number[] = []
-  rows.forEach(([y, w, d, z = 0], j) => {
-    for (let i = 0; i < n; i++) {
-      const a = (i * 2 * Math.PI) / n
-      xyz.push(Math.sin(a) * w, y, z + Math.cos(a) * d)
-      const k = j * n + i,
-        b = j * n + ((i + 1) % n)
-      if (j) idx.push(k - n, b - n, k, b - n, b, k)
-    }
-  })
-  for (let i = 1; i < n - 1; i++) {
-    const j = (rows.length - 1) * n
-    idx.push(0, i + 1, i, j, j + i, j + i + 1)
-  }
-  const g = new T.BufferGeometry()
-  g.setAttribute('position', new T.Float32BufferAttribute(xyz, 3))
-  g.setIndex(idx)
-  g.computeVertexNormals()
-  return g
-}
-function build() {
-  const parts: T.BufferGeometry[] = []
-  function add(g: T.BufferGeometry, c: number, x = 0, y = 0, z = 0, rz = 0, rx = 0) {
-    g.rotateX(rx)
-    g.rotateZ(rz)
-    g.translate(x, y, z)
-    if (!(g instanceof T.PlaneGeometry)) g.deleteAttribute('uv')
-    const count = g.attributes.position.count
-    const colors = new Float32Array(count * 3),
-      tint = new T.Color(c)
-    for (let i = 0; i < count; i++) {
-      const light = 0.88 + 0.12 * Math.cos(i * 27.45)
-      colors.set([light * tint.r, light * tint.g, light * tint.b], 3 * i)
-    }
-    g.setAttribute('color', new T.BufferAttribute(colors, 3))
-    parts.push(g)
-  }
-  function box(c: number, x: number, y: number, z: number, w: number, h: number, d: number, a = 0) {
-    add(new T.BoxGeometry(w, h, d), c, x, y, z, a)
-  }
-  function finish() {
-    const g = mergeGeometries(parts)
-    parts.length = 0
-    return g
-  }
-  return { add, box, finish }
-}
 export function outbreakCast(root: T.Group) {
   const { add, box, finish } = build()
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, side: T.DoubleSide })
@@ -193,6 +142,14 @@ export function outbreakCast(root: T.Group) {
     box(0x6e4337, k * 0.012, 0.179, 0.152, 0.009, 0.005, 0.007)
   }
   add(new T.SphereGeometry(0.035, 8, 5).scale(1.27, 0.51, 0.54), 0xe4bea8, 0, 0.126, 0.111)
+  // Recessed sockets, eyelids, exposed teeth and scuffed temple.
+  for (const k of [-1,1]) {
+    add(new T.SphereGeometry(.022,8,5).scale(1.34,.68,.5),0x452f2b,k*.041,.213,.129)
+    add(new T.SphereGeometry(.011,8,5),0xc9c5a5,k*.041,.211,.137)
+    add(new T.SphereGeometry(.005,6,4),0x29231f,k*.041,.212,.146)
+    box(0x735046,k*.054,.167,.122,.029,.007,.009,k*.67)
+  }
+  for(let j=-2;j<=2;j++) box(0xcebb94,j*.009,.153,.131,.007,.007,.004)
   const head = pool()
   // Strapped filtration masks for a subset of infected workers.
   for (const k of [-1, 1]) {

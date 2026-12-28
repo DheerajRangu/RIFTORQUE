@@ -1,8 +1,11 @@
+import { roadClimate } from './climate-detail'
 import { wear } from './road-wear'
 export const roadLight = {
+  roadQuality: { value: 0 },
   reflection: { value: null as T.Texture | null },
   strength: { value: 0 },
   head: { value: new T.Vector3() },
+  stopLamp: { value: 0 },
   heading: { value: 0 },
   headStrength: { value: 0 },
 }
@@ -256,9 +259,20 @@ export function surface(m: T.MeshStandardMaterial, id: number, kind: 'road' | 'f
       #include <project_vertex>
       roadClip=gl_Position;`,
       )
+    // Thin the haze above the valley while retaining low visibility at road level.
+    if (kind === 'rock') {
+      const clarity = id === 9 ? 0.18 : id === 5 || id === 12 ? 0.71 : id === 10 ? 0.63 : 0.49
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <fog_vertex>',
+        `#include <fog_vertex>
+        #ifdef USE_FOG
+          vFogDepth *= 1. - ${clarity} * smoothstep(16.,135.,landPos.y);
+        #endif`,
+      )
+    }
     shader.fragmentShader =
       shadeShader +
-      'uniform vec3 head;uniform float heading,headStrength,strength;uniform sampler2D reflection;varying vec4 roadClip;uniform sampler2D pavement,rockFace,fine,wearMap;uniform float tide;varying vec3 landPos;\n' +
+      'uniform vec3 head;uniform float roadQuality,stopLamp,heading,headStrength,strength;uniform sampler2D reflection;varying vec4 roadClip;uniform sampler2D pavement,rockFace,fine,wearMap;uniform float tide;varying vec3 landPos;\n' +
       shader.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -270,17 +284,28 @@ export function surface(m: T.MeshStandardMaterial, id: number, kind: 'road' | 'f
       float relief=grit.r*.48+grit.g*.27+grain.g*.4+grain.b*.44;
       float pools=smoothstep(-.11,.25,grain.g+.4*grain.b+.2*grit.b);
       diffuseColor.rgb*=1.+relief;
-      ${kind === 'floor' ? 'vec3 earth=texture2D(rockFace,tile*.043).rgb;diffuseColor.rgb*=.41+dot(earth,vec3(.72,.54,.22));' : ''}
-      ${
-        kind === 'rock'
-          ? `
-        vec2 uvRock=vec2(landPos.x+landPos.z*.78,landPos.y+landPos.z*.05)*.054;
-        float reliefFace=dot(texture2D(rockFace,uvRock).rgb,vec3(.53,.34,.13));
-        diffuseColor.rgb*=.38+1.29*reliefFace;
-        diffuseColor.rgb*=.65+.35*smoothstep(0.,11.,landPos.y);
-        diffuseColor.rgb*=.93+.115*sin(landPos.y*3.7+grain.b*8.);`
-          : ''
-      }
+      ${kind === 'floor' || kind === 'rock' ? `
+        // World-space bedding crosses adjoining meshes without UV seams.
+        vec3 pStone=landPos*.052;
+        vec3 faceWeight=abs(cross(dFdx(landPos),dFdy(landPos)));
+        faceWeight/=max(.00000001,max(faceWeight.x,max(faceWeight.y,faceWeight.z)));
+        faceWeight*=faceWeight;
+        faceWeight*=faceWeight;
+        faceWeight/=max(.00001,dot(faceWeight,vec3(1.)));
+        vec3 stone=texture2D(rockFace,pStone.xz).rgb*faceWeight.y
+                  +texture2D(rockFace,pStone.zy).rgb*faceWeight.x
+                  +texture2D(rockFace,pStone.xy).rgb*faceWeight.z;
+        float macro=texture2D(fine,mat2(.8,.6,-.6,.8)*tile*.0031).g-.5;
+        float reliefFace=dot(stone,vec3(.53,.34,.13));
+        float vein=sin(landPos.y*2.7+macro*11.+grain.b*5.+grit.r*.8);
+        float rockSeam=1.-smoothstep(.025,.23+fwidth(vein),abs(vein));
+        reliefFace+=macro*.52-rockSeam*.14*(1.-faceWeight.y);
+        diffuseColor.rgb*=clamp(.31+1.45*reliefFace,.35,1.6);
+        ${kind === 'rock' ? 'diffuseColor.rgb*=.65+.35*smoothstep(0.,11.,landPos.y);' : ''}
+        ${id===2 ? 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.88,.94),.73*smoothstep(.23,.9,faceWeight.y+grain.r));' : ''}
+        ${id===10 || id===1 ? 'diffuseColor.rgb*=mix(vec3(.73,.59,.53),vec3(1.24,1.18,1.05),smoothstep(-.17,.19,macro+grain.r+faceWeight.y*.12));' : ''}
+        ${id===6 ? 'diffuseColor.rgb+=vec3(1.,.105,.007)*rockSeam*smoothstep(.07,.27,grain.g+macro)*(.85+.15*sin(tide*1.7+landPos.y));' : ''}
+      ` : ''}
       ${
         kind === 'road'
           ? `
@@ -299,6 +324,7 @@ export function surface(m: T.MeshStandardMaterial, id: number, kind: 'road' | 'f
         diffuseColor.rgb*=.68+.32*smoothstep(.001,.009,abs(fract(vMapUv.y*.58)-.5));
         ${[1, 9, 10].includes(id) ? 'diffuseColor.rgb=mix(diffuseColor.rgb,' + (id === 9 ? 'vec3(.27,.28,.31)' : 'vec3(.39,.13,.053)') + '*(.58+roadGrain.r+relief),.83*smoothstep(.48,1.,across+grain.g*.39));' : ''}
         ${id === 11 || id === 14 ? 'diffuseColor.rgb+=vec3(.03,.42,.58)*smoothstep(.963,.996,cos(across*7.1))*(.6+.4*sin(vMapUv.y*4.+tide*6.));' : ''}
+        ${roadClimate(id)}
         ${id === 5 || id === 3 ? 'diffuseColor.rgb*=.8+.23*sin(landPos.z*.36+landPos.x*.18+grain.g*3.+tide*.16);' : ''}
       `
           : ''
@@ -321,18 +347,36 @@ export function surface(m: T.MeshStandardMaterial, id: number, kind: 'road' | 'f
         .replace(
           '#include <opaque_fragment>',
           [
-            kind === 'rock' ? '' : 'outgoingLight*=roadSun(landPos);',
+            kind === 'rock' ? 'outgoingLight*=mix(1.,roadSun(landPos),.73);' : 'outgoingLight*=roadSun(landPos);',
             kind === 'road'
               ? `
          if(strength>.01){
            vec2 screen=.5+.5*roadClip.xy/roadClip.w;screen.y=1.-screen.y;
            screen+=grit.gr*vec2(.019,.092)*(1.-.8*pools)+grain.gb*.023;
            float grazing=pow(1.-clamp(abs(normalize(vViewPosition).z*.04+dot(normal,normalize(vViewPosition))),0.,1.),3.);
+           // Broaden reflections across exposed stone, retaining the sharp
+           // reflected skyline in smooth pools. Avoid smearing the buffer edge.
+           float coverage=clamp(pools,0.,1.);
+           vec2 blur=vec2(.001,.014)*(1.-.89*coverage)*(.52+.48*grazing);
+           screen=clamp(screen,blur,1.-blur);
            vec3 reflected=texture2D(reflection,screen).rgb;
-           outgoingLight=mix(outgoingLight,reflected,strength*(.075+.43*pools)*grazing);
+           if(roadQuality>.5){
+             vec3 lobe=texture2D(reflection,screen+blur).rgb+texture2D(reflection,screen-blur).rgb;
+             reflected=mix(reflected,.5*lobe,.53-.41*coverage);
+           }
+           float fresnel=.035+.965*grazing;
+           outgoingLight=mix(outgoingLight,reflected,strength*(.085+.58*coverage)*fresnel);
          }
          vec2 delta=landPos.xz-head.xz;
          vec2 beam=mat2(cos(heading),sin(heading),-sin(heading),cos(heading))*delta;
+         float gap=abs(head.y-landPos.y);
+         vec2 offset=max(abs(beam-vec2(0.,.13))-vec2(.96,2.21),0.);
+         vec2 tread=max(abs(abs(beam)-vec2(.96,1.5))-vec2(.2,.28),0.);
+         outgoingLight*=1.-.95*exp(-2.45*dot(offset,offset)-1.8*gap);
+         outgoingLight*=1.-.8*exp(-12.*dot(tread,tread)-3.*gap);
+         float rear=abs(beam.x)-.81+.07*grit.g;
+         float flare=exp(-rear*rear*7.-abs(beam.y-2.59)*1.72-gap*2.);
+         outgoingLight+=vec3(.69,.021,.004)*stopLamp*flare*(.23+.6*pools)*(.54+roadGrain.r);
          float side=abs(beam.x)-1.;
          float brightness=exp(-side*side*.158-.012*(beam.y+9.)*(beam.y+9.))*smoothstep(2.,4.,-beam.y);
          outgoingLight+=headStrength*vec3(.39,.44,.48)*brightness*(.46+roadGrain.r);
@@ -344,7 +388,7 @@ export function surface(m: T.MeshStandardMaterial, id: number, kind: 'road' | 'f
         .replace(
           '#include <normal_fragment_maps>',
           `#include <normal_fragment_maps>
-          float reliefHeight=relief*.035${kind === 'road' ? '+(scars.r*.021+roadGrain.g*.043)*closeUp' : kind === 'rock' ? '+reliefFace*.17' : ''};
+          float reliefHeight=relief*.035${kind === 'road' ? '+(scars.r*.021+roadGrain.g*.043)*closeUp' : kind === 'rock' ? '+reliefFace*.23' : kind === 'floor' ? '+reliefFace*.095' : ''};
           vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
           vec3 tx=cross(dy,normal),ty=cross(normal,dx);
           float area=dot(dx,tx);

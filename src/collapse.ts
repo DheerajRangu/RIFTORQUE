@@ -1,3 +1,8 @@
+import { shardFlight } from './shard-flight'
+import { supports } from './supports'
+import { glazingMesh, separateGlass } from './fracture-glass'
+import { demolitionDust } from './demolition-dust'
+import { wearTile } from './abrasion'
 import { towersMap } from './surfaces'
 import { mobile } from './mobile'
 // A staged failure of floor plates, columns and cladding. Keep structural motion
@@ -23,6 +28,8 @@ export type Failure = {
   duration: number
   stage: number
   vented: number
+  loads?: number[]
+  waves: number
   landed: number
 }
 export const failures = new Map<string, Failure>()
@@ -39,6 +46,8 @@ export function fail(s: Site, origin: T.Vector3, clock: number) {
     nz: z / length,
     duration: Math.sqrt((s.h + 2) / (s.kind === 'tower' ? 3.65 : 4.905)) + 1.5,
     stage: -1,
+    loads: supports.get(s.id),
+    waves: 0,
     landed: 0,
     vented: -1,
   })
@@ -138,6 +147,7 @@ export function structuralEffects(scene: T.Scene) {
     pools.push(mesh)
     return mesh
   }
+  const dust = demolitionDust(scene)
   const concrete = brokenConcrete()
   const plates = pool(fracturedBlock(), concrete, 1750)
   const beams = pool(
@@ -145,6 +155,42 @@ export function structuralEffects(scene: T.Scene) {
     new T.MeshStandardMaterial({ metalness: 0.52, roughness: 0.74 }),
     2400,
   )
+  const splinter = new T.BufferGeometry()
+  splinter.setAttribute('position', new T.Float32BufferAttribute([
+    -.61, 0, -.37, .46, 0, -.19, -.17, 0, .69,
+  ], 3))
+  splinter.computeVertexNormals()
+  const glass = pool(splinter, new T.MeshStandardMaterial({
+    side: T.DoubleSide, roughness: .14, metalness: .38, emissive: 0x1e303a,
+  }), mobile ? 320 : 960)
+  glass.name = 'Fallen curtain glass'
+  const flight = {height: 0, travel: 0, tumble: 0}
+  function scatter(s: Site, time: number) {
+    const seed = s.x * 11.256 + s.z * 6.67
+    const width = s.width ?? 32, depth = s.bodyDepth ?? 32
+    // Spawn in batches along the four outer faces as the floors fail.
+    // Seed by lot, not frame, to retain settled glass after unloading.
+    for (let i = 0; i < (mobile ? 112 : 300) && glass.count < glass.instanceMatrix.count; i++) {
+      const k = seed + i * 13.31
+      const side = i % 2, sign = i % 4 < 2 ? -1 : 1
+      const band = Math.floor(hash(k) * 4)
+      const age = time - .11 - band * .65 - hash(k+17) * .39
+      if (age < 0) continue
+      const height = 2 + hash(k+2) * Math.min(11, s.h * .51)
+      shardFlight(age, height, band * 2.7, .16 + hash(k+3)*.19, flight)
+      const travel = flight.travel * (1.7 + 5.6 * hash(k+4))
+      const along = (hash(k+5)-.5) * (side ? depth : width)
+      const x = s.x + (side ? sign * (width/2 + travel) : along)
+      const z = s.z + (side ? along : sign * (depth/2 + travel))
+      const size = .11 + .67 * hash(k+6)**3
+      const spin = flight.tumble * (5 + hash(k+7)*11)
+      const roll = Math.min(1, flight.height / size)
+      const ground = Math.min(Math.abs(x-160*Math.round(x/160)), Math.abs(z-160*Math.round(z/160))) > 11 ? .278 : .034
+      put(glass, x, ground + flight.height, z, size, 1, size * (.28 + hash(k+8)),
+        roll * Math.sin(spin)*1.45, k + spin, roll * Math.cos(spin)*.8,
+        i%5 ? 0x91b2be : 0xe5f1fa)
+    }
+  }
   const chips = pool(new T.DodecahedronGeometry(0.6, 0), concrete, 3000)
   const shade = pool(
     new T.PlaneGeometry(),
@@ -171,34 +217,43 @@ export function structuralEffects(scene: T.Scene) {
       cladding.set(map, ready)
       return ready
     }
-    const geo = new T.PlaneGeometry()
-    geo.setAttribute('crop', new T.InstancedBufferAttribute(new Float32Array(2600 * 4), 4))
+    const geo = glazingMesh(2600,mobile)
     const mat = new T.MeshBasicMaterial({ map, side: T.DoubleSide })
     mat.onBeforeCompile = (s) => {
+      s.uniforms.fractures = { value: wearTile }
       s.vertexShader =
-        'attribute vec4 crop; varying vec2 broken;\n' +
-        s.vertexShader.replace(
+        'attribute vec4 crop; attribute vec3 shardPivot; attribute vec2 release; varying float glint; varying vec2 broken;\n' +
+        s.vertexShader.replace('#include <begin_vertex>', separateGlass).replace(
           '#include <uv_vertex>',
           `
         #include <uv_vertex>
         broken=uv;vMapUv=(mapTransform*vec3(crop.xy+uv*crop.zw,1.)).xy;`,
         )
       s.fragmentShader =
-        'varying vec2 broken;\n' +
+        'uniform sampler2D fractures;varying float glint;varying vec2 broken;\n' +
         s.fragmentShader.replace(
           '#include <map_fragment>',
           `
         #include <map_fragment>
+        vec2 panel=broken*vec2(3.,2.);
+        vec2 frame=abs(fract(panel)-.5);
+        float cell=fract(52.982*fract(dot(floor(panel)+floor(vMapUv*2.),vec2(.071,.127))));
+        float fissure=texture2D(fractures,panel*.51+vec2(.14,.43)).g;
         float crack=sin(broken.x*17.)*.086+sin(broken.x*42.)*.04;
         float damage=smoothstep(.24,.83,1.-vColor.r);
         float gap=min(broken.y,1.-broken.y);
         if(gap<damage*(.23+crack)+damage*max(0.,.24-broken.x))discard;
+        float mullion=smoothstep(.457,.485,max(frame.x,frame.y));
+        if(cell<damage*.63 && mullion<.35 && broken.y<.82+crack) discard;
+        diffuseColor.rgb+=vec3(.37,.46,.53)*fissure*damage;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.049,.056),mullion);
         if(gap<.025||broken.x<.013)diffuseColor.rgb*=.35;
         if(vColor.r<.82){
           float lum=dot(diffuseColor.rgb,vec3(.3,.6,.1));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.87,1.)*min(lum,.11),.66);
         }
-        if(!gl_FrontFacing)diffuseColor.rgb=vec3(.18,.19,.2);`,
+        if(!gl_FrontFacing)diffuseColor.rgb=vec3(.075,.09,.11);
+        diffuseColor.rgb+=vec3(.72,.85,1.)*glint;`,
         )
     }
     const mesh = pool(geo, mat, 2600)
@@ -391,6 +446,28 @@ export function structuralEffects(scene: T.Scene) {
     // The intact shell rotates around the weakened foundation. Short towers
     // lean farther. Limit roof travel to keep the next block clear.
     const limit = Math.min(0.49, 32 / H)
+    // Slab impacts eject successive fans of concrete dust. Follow the strike
+    // direction first, then vent all four faces as higher floors arrive.
+    if (power > 0) {
+      const fronts = mobile ? 3 : 5
+      for(let front=0;front<fronts;front++) {
+        const level = 2 + (H-2)*(front/fronts)**1.6
+        const start = .32+Math.sqrt(level/3.65)
+        const age = t-start
+        if(age<0 || age>2.7) continue
+        const push=1-Math.exp(-age*1.42)
+        for(let i=0;i<12;i++){
+          const k = s.x + s.z*3.4+front*39+i*79
+          const theta = Math.atan2(nz,nx)+i*tau/12+.31*hash(k)
+          const dx=Math.cos(theta), dz=Math.sin(theta)
+          const radius=15+push*(7+hash(k+7)*14)
+          const r=3+push*(12+hash(k+1)*9)
+          const fade=T.MathUtils.smoothstep(age,0,.23)*(1-T.MathUtils.smoothstep(age,.76,2.7))
+          dust.puff(s.x+dx*radius,1+age*(1.44+hash(k+4)*2.8),s.z+dz*radius,
+            r,theta+age*(hash(k+3)-.5),fade*(.42+.37*power)*Math.min(1,power*4),.67+hash(k+5)*.58)
+        }
+      }
+    }
     const time = Math.max(0, t - 0.24)
     const angle = limit * (1 - Math.exp(-time * time * 0.19))
     axis.set(nz, 0, -nx)
@@ -411,7 +488,36 @@ export function structuralEffects(scene: T.Scene) {
       const y = y0 + story / 2
       // Send a short pressure front up the windows. Each storey vents
       // once before the slabs hit the ground, independently of frame rate.
-      if (!base && !cap && floor > f.vented && t >= 0.35 + y / 67) {
+      const ventTime = .35 + y / 67
+      const age = t - ventTime
+      if (!base && !cap && age >= 0 && age < 1.45 && power>.16 && floor%(mobile?3:2)===0) {
+        // Broken window bays expel air ahead of the falling structure.
+        // Freeze the launch point at release, then integrate in world space.
+        const seed=floor*7.21+s.x+s.z*.27
+        const radius=(.52*Math.max(s.width??32,s.bodyDepth??32))/Math.max(.7,Math.abs(nx),Math.abs(nz))
+        const lateral=(hash(floor+s.x)-.5)*20
+        const tilt=limit*(1-Math.exp(-.19*(ventTime-.24)**2))
+        pivot.makeRotationAxis(axis,tilt)
+        point.set(nx*radius+nz*lateral,y-3.65*Math.max(0,ventTime-.45)**2,nz*radius-nx*lateral)
+          .applyMatrix4(pivot)
+        const x0=s.x+point.x,z0=s.z+point.z
+        const push=1-Math.exp(-age*2.3)
+        const fade=T.MathUtils.smoothstep(age,0,.13)*(1-T.MathUtils.smoothstep(age,.36,1.45))
+        dust.puff(x0+nx*push*9,point.y-age*2,z0+nz*push*9,2+push*10,seed+.36*age,
+          fade*power*.82,.86+.38*hash(seed))
+        tilting=false
+        for(let j=0;j<(mobile?4:10);j++){
+          const k=seed+j*13.5
+          const speed=3+hash(k)*10, spread=hash(k+2)*9-4.5
+          const width=(.12+.46*hash(k+7))*(1-T.MathUtils.smoothstep(age,1.16,1.45))
+          const h=point.y+age*(hash(k+4)*4-2-7.3*Math.max(0,ventTime-.45)-4.905*age)
+          if(h<.22)continue
+          put(chips,x0+(nx*speed+nz*spread)*age,h,z0+(nz*speed-nx*spread)*age,
+            width,width*.48,width*.77,k+age*6,k*.42,age*9,cement[j%5])
+        }
+        tilting=true
+      }
+      if (!base && !cap && floor > f.vented && t >= ventTime) {
         f.vented = floor
         if (power > 0.15 && (!mobile || floor % 2 === 0)) {
           const side = hash(floor + s.x) - 0.5
@@ -435,9 +541,12 @@ export function structuralEffects(scene: T.Scene) {
           sz = i < 2 ? 1 : -1
         const k = s.x * 3.71 + s.z + floor * 5.88 + i * 52.17
         const facing = nx * sx + nz * sz
-        const delay = base
+        // Damaged columns shear first. Opposite sections hang on briefly.
+        const load = Math.min(1, f.loads?.[i] ?? 0)
+        const transfer = f.loads ? (1 - load) ** 2 * .32 - .11 : 0
+        const delay = Math.max(.045, transfer + (base
           ? 0.27 - 0.16 * facing + 0.08 * hash(k)
-          : 0.36 + 0.0028 * Math.abs(origin.y - y) + 0.12 * (1 - facing * 0.5)
+          : 0.36 + 0.0028 * Math.abs(origin.y - y) + 0.12 * (1 - facing * 0.5)))
         const a = Math.max(0, t - delay)
         const projection = (nx * W * sx + nz * D * sz) * 0.25
         // Stress climbs the structure, then each corner shears off at its
@@ -510,20 +619,34 @@ export function structuralEffects(scene: T.Scene) {
           put(beams, x, top - 0.6, z, W * 0.46, 0.49, 0.34, rx, buckle * 0.24, rz, steel[i % 3])
           put(beams, x, top - 0.7, z, 0.26, 0.4, D * 0.47, rx, -buckle * 0.19, rz, steel[(i + 1) % 3])
         }
-        put(
-          beams,
-          x + sx * W * 0.211,
-          remaining,
-          z + sz * D * 0.211,
-          0.61,
-          story,
-          0.6,
-          rx,
-          0,
-          rz,
-          steel[i % 3],
-        )
+        const cx = x + sx * W * .211, cz = z + sz * D * .211
+        if (buckle < .04 || power < .12) {
+          put(beams, cx, remaining, cz, .61, story, .6, rx, 0, rz, steel[i%3])
+        } else {
+          // Two equal half-columns meet at a plastic hinge. Keep the steel
+          // length constant as the vertical clearance closes.
+          const bend = buckle * (.52 + .74 * hash(k+23))
+          const reach = story * .25 * Math.sin(bend)
+          for (const end of [-1, 1]) {
+            put(beams, cx + sx * reach, remaining + end * story * .25 * Math.cos(bend),
+              cz, .61, story * .5, .6, 0, 0, end * sx * bend, steel[i%3])
+          }
+          put(beams, cx + sx * reach * 2, remaining, cz, .73, .17, .68, 0, 0, 0, 0x928579)
+        }
         put(beams, x - sx * W * 0.18, remaining, z - sz * D * 0.18, 1.4, story, 1.4, rx, 0, rz, 0x373537)
+        // Edge beams tie the floor to its curtain wall. As the deck
+        // buckles, alternating braces hinge down at different speeds.
+        if (buckle > .015 && power > .12) {
+          const sink = story * buckle * (.17 + .38 * hash(k+6))
+          const girderY = top - .43 - sink
+          const tone = steel[(floor+3+i)%3]
+          put(beams,x,girderY,z+sz*D*.223,W*.47,.32,.25,rx,0,rz+sx*sink/W*4,tone)
+          put(beams,x+sx*W*.223,girderY,z,.25,.32,D*.47,rx-sz*sink/D*4,0,rz,tone)
+          const span = W*.21
+          const rise = story - sink
+          put(beams,x-sx*span*.5,girderY-rise*.5,z+sz*D*.223,
+            Math.hypot(span,rise),.18,.18,rx,0,rz+sx*Math.atan2(rise,span),0x835546)
+        }
         if (!wall || base) continue
         for (let side = 0; side < 2; side++) {
           const yaw = side ? (sx * Math.PI) / 2 : sz === 1 ? 0 : Math.PI
@@ -534,14 +657,18 @@ export function structuralEffects(scene: T.Scene) {
             const detach = loose
               ? Math.max(0, a - 0.18 - hash(b + 4) * 1.4)
               : Math.max(0, a - Math.sqrt(Math.max(0, y - 13 - hash(b) * 15) / 3.65))
-            const tilt = Math.min(1.4, detach * 1.08)
-            const travel = Math.min(5.5, detach * (0.7 + hash(b + 1) * 1.9))
+            // Release starts with the slab's velocity. Outward hinge rotation
+            // and free fall follow once the upper fasteners give way.
+            const tilt = Math.min(2.3, detach * (1.09 + hash(b+6)*1.19))
+            const travel = Math.min(8, detach * (1.3 + hash(b + 1) * 2.3)) + Math.sin(tilt)*story*.21
             const xx = x + (side ? sx * (W / 4 + travel) : (j * length) / 2)
             const zz = z + (side ? (j * length) / 2 : sz * (D / 4 + travel))
-            const yy = remaining - detach * detach * 3.1
+            const yy = remaining - (4.905 - 3.65) * detach * detach - (1-Math.cos(tilt))*story*.26
             if (yy * cos - projection * sin < 1 || wall.count >= wall.instanceMatrix.count) continue
             const u = side ? (1 - sx * sz) / 4 : (1 + sx * sz) / 4
             const uv = wall.geometry.attributes.crop as T.InstancedBufferAttribute
+            const stress = Math.max(detach, buckle * .69 * Math.min(1, a))
+            wall.geometry.attributes.release.setXY(wall.count,stress,hash(b+2.91))
             const repeat = cap ? 1 : skin!.repeat
             const v = cap ? (floor - count) * 0.5 : ((y0 / H) * repeat) % 1
             uv.setXYZW(
@@ -559,7 +686,7 @@ export function structuralEffects(scene: T.Scene) {
               length * 0.998,
               story,
               1,
-              tilt * (hash(b + 4) - 0.45) * 2 + rx,
+              tilt * (.62 + .38*hash(b + 4)) + rx,
               yaw + tilt * (hash(b + 3) - 0.5),
               rz + tilt * (hash(b + 2) - 0.5) * 1.6,
               detach > 0.35
@@ -604,6 +731,7 @@ export function structuralEffects(scene: T.Scene) {
     }
   }
   return (clock: number, ruins: Map<string, Site>, p: T.Vector3, spawn: Spawn) => {
+    dust.clear()
     for (const mesh of pools) mesh.count = 0
     surface.rumble = 0
     for (const s of ruins.values()) {
@@ -643,13 +771,21 @@ export function structuralEffects(scene: T.Scene) {
         }
       }
       heap(s, t, d)
+      if (s.kind === 'tower' && d < 114) scatter(s, t)
     }
+    dust.finish()
     for (const m of pools) {
       m.visible = m.count > 0
       if (!m.visible) continue
       m.instanceMatrix.needsUpdate = true
       if (m.instanceColor) m.instanceColor.needsUpdate = true
-      if (m.geometry.attributes.crop) m.geometry.attributes.crop.needsUpdate = true
+      for (const name of ['crop','release']) {
+        const stream=m.geometry.attributes[name] as T.InstancedBufferAttribute
+        if(!stream) continue
+        stream.needsUpdate=true
+        stream.clearUpdateRanges()
+        stream.addUpdateRange(0,m.count*stream.itemSize)
+      }
       m.instanceMatrix.clearUpdateRanges()
       m.instanceMatrix.addUpdateRange(0, m.count * 16)
       if (m.instanceColor) {

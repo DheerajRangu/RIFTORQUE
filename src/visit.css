@@ -142,3 +142,45 @@
 #atlas #metroPorts button.visited {
   box-shadow: inset -4px 0 #74f2c7;
 }
+
+#visit :is(#launchBoat,#launchFreight,#launchTrail,#launchSky,#launchLantern) {
+  right: 3%;
+  top: calc(4% + 54px);
+  background: #82ebcd;
+  color: #102833;
+}
+#visit :is(#helmLeft, #helmRight) {
+  bottom: 6%;
+  width: clamp(68px, 16vw, 116px);
+  height: clamp(64px, 18vh, 106px);
+  font:
+    700 48px/1 Barlow,
+    sans-serif;
+  touch-action: none;
+}
+#visit #helmLeft {
+  left: 4%;
+}
+#visit #helmRight {
+  right: 4%;
+}
+#visit.sailing #visitStatus {
+  bottom: 7%;
+  max-width: 49vw;
+  text-align: center;
+  white-space: normal;
+}
+@media (max-width: 540px) {
+  #visit :is(#launchBoat,#launchFreight,#launchTrail,#launchSky,#launchLantern) {
+    top: 18%;
+    font-size: 13px;
+  }
+  #visit.sailing #visitStatus {
+    bottom: 25%;
+    max-width: 86vw;
+    width: max-content;
+  }
+  #visit.sailing #visitTitle {
+    top: 10%;
+  }
+}

@@ -95,7 +95,7 @@ export function heistView() {
   }
 }
 
-export function serviceTunnel() {
+export function serviceTunnel(racing=false) {
   const tunnel = new T.Group()
   const rubber = new T.MeshStandardMaterial({ color: 0x121721 }),
     steel = new T.MeshStandardMaterial({ color: 0x495366, metalness: 0.46, roughness: 0.48 })
@@ -150,6 +150,31 @@ export function serviceTunnel() {
   box(tunnel, strip, 0, 7.2, -256, 12, 0.22, 0.3)
   box(tunnel, steel, 0, 4, -280, 20, 8, 1)
   for (let j = 0; j < 12; j++) box(tunnel, rubber, 0, 0.35 + j * 0.55, -279.35, 12, 0.1, 0.15)
+  if(racing){
+    const cyan=new T.MeshBasicMaterial({color:0x68efee})
+    for(const side of [-1,1]){
+      for(const z of [249,140,5,-130,-240]){
+        box(tunnel,steel,side*9.15,3.5,z,.42,7,.58)
+        box(tunnel,cyan,side*8.9,3.6,z,.1,6.7,.2)
+        box(tunnel,steel,side*4.62,7,z,9.36,.56,.58)
+        box(tunnel,cyan,side*4.62,6.68,z,9.36,.09,.22)
+      }
+      for(let j=0;j<10;j++){
+        const z=-257-j*2.2
+        box(tunnel,steel,side*5.84,3.4,z,.22,6.8,.26)
+        box(tunnel,j%2?cyan:light,side*5.68,3.4,z,.1,6.8,.13)
+        box(tunnel,light,side*2.85,7,z,5.7,.08,.2)
+        box(tunnel,cyan,side*4.9,.04,z,.12,.04,1.7)
+      }
+      for(let j=0;j<4;j++){
+        box(tunnel,rubber,side*4.5,.9,-275+j*1.15,1.4,1.8,1.1)
+        for(let row=0;row<5;row++)
+          box(tunnel,steel,side*3.78,.3+row*.31,-275+j*1.15,.04,.23,1)
+      }
+    }
+    for(let j=0;j<32;j++)box(tunnel,light,-7.75+j*.5,.036,-240+j%2*.5,.5,.022,.5)
+    box(tunnel,gold,0,6.95,-239.68,12,.2,.1)
+  }
   batch(tunnel)
   const asphalt = new T.Mesh(floor, new T.MeshBasicMaterial({ map: pavement, vertexColors: true }))
   asphalt.rotation.x = -Math.PI / 2
@@ -158,6 +183,7 @@ export function serviceTunnel() {
     map = texture(sign)
   const board = new T.Mesh(new T.PlaneGeometry(10, 1.95), new T.MeshBasicMaterial({ map }))
   board.position.set(0, 6, -258)
+  if(racing)board.position.set(0,4.7,-278.8)
   tunnel.add(board)
   const pads = scanners.map((z) => {
     const pad = new T.Group()

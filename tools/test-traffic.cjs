@@ -27,7 +27,7 @@ const TARGET_URL = process.env.NEON_URL || 'http://127.0.0.1:5196/'
     })
     await p.goto(TARGET_URL)
     await p.waitForSelector('#load', { state: 'detached', timeout: 90000 })
-    await p.tap('#pause')
+    await p.waitForSelector('#displayRig canvas')
     console.log(
       await p.evaluate(async () => {
         const src = (n) =>
@@ -36,12 +36,12 @@ const TARGET_URL = process.env.NEON_URL || 'http://127.0.0.1:5196/'
         const m = (window.m = Object.assign(
           {},
           ...(await Promise.all(
-            ['scene', 'drive', 'boroughs', 'climate', 'league', 'realms', 'signals', 'frontage'].map(
+            ['scene', 'drive', 'boroughs', 'climate', 'league', 'realms', 'signals', 'frontage', 'forecast'].map(
               (n) => import(src(n)),
             ),
           )),
         ))
-        document.querySelector('#menu').close()
+        document.querySelector('#menu').style.display='none'
         document.querySelector('#hud').style.display = 'none'
         const gl = m.renderer.getContext(),
           ext = gl.getExtension('WEBGL_debug_renderer_info')
@@ -88,7 +88,7 @@ const TARGET_URL = process.env.NEON_URL || 'http://127.0.0.1:5196/'
     )
     console.log(
       await p.evaluate(() => {
-        const { reset, drive, clearView, player, brakingDistance, climate } = window.m
+        const { reset, drive, clearView, player, brakingDistance, air, weather } = window.m
         reset(false, 247, { x: 80, z: -9 })
         drive(1 / 30)
         const probe = player.root.position.clone()
@@ -101,9 +101,10 @@ const TARGET_URL = process.env.NEON_URL || 'http://127.0.0.1:5196/'
         const clearance = wall - (-38 + window.m.front)
         if (!(clearance > 0.25 && clearance < 0.32) || probe.z !== -1)
           throw Error('Camera clearance ' + wall + ' / ' + probe.z)
-        climate.wetness.value = 0
+        weather.physics = 2
+        Object.assign(air, { wet: 0, standing: 0, locked: false, map: 0, cover: false })
         const dry = brakingDistance(30)
-        climate.wetness.value = 1
+        air.wet = 1
         const rain = brakingDistance(30)
         if (!(rain > dry && dry > 0)) throw Error('No wet grip penalty')
         return { wall, open: probe.z, dry, rain }

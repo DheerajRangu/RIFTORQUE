@@ -1,22 +1,46 @@
+import { hoist } from './quay'
 import { spans, delay } from './paradise-rules'
-import { homes as apartments, retail, palms } from './surfaces'
+import { homes as apartments, retail, palms, towersMap } from './surfaces'
 import { mobile } from './mobile'
 import { oceanTime, splash, splashFX, brokenRail, railId } from './overboard'
 import { crag, coastalMaterial, scrub, lighthouse } from './headland'
 import { waterMirror, reflectedWater, ferry } from './tide'
 import { foliage } from './greenery'
-import { masonry } from './finishes'
+import { masonry, facade } from './finishes'
 import { climate, skyShader } from './climate'
+import { destruction, falling, ruins } from './demolition'
 import * as T from 'three'
-import { basic, glow } from './car'
+import { basic, canvas, glow, texture } from './car'
 import { at, highway, span, count, unit, beacon, islandHeight, nearest, shore } from './geography'
 import bayUrl from './bay.webp?inline'
+// Port parcels must exist before the first harbour render, including after fast travel.
+export const portBuildings = [
+  { id: 'port:office', x: 758, z: -95, w: 30, d: 35, h: 58, floors: 12, tint: '#7894a1' },
+  { id: 'port:terminal', x: 780, z: -220, w: 26, d: 34, h: 38, floors: 8, tint: '#a77b62' },
+  { id: 'port:control', x: 758, z: -355, w: 28, d: 32, h: 46, floors: 10, tint: '#867e70' },
+  { id: 'port:customs', x: 790, z: -490, w: 24, d: 31, h: 32, floors: 7, tint: '#70827c' },
+].map((building) => ({
+  ...building,
+  site: {
+    id: building.id,
+    x: building.x,
+    z: building.z,
+    h: -13.19 + building.h,
+    kind: 'tower' as const,
+    radius: building.w / 2,
+    depth: building.d / 2,
+    width: building.w,
+    bodyDepth: building.d,
+    mainHeight: building.h,
+  },
+}))
+
 // The rendering batches and Rapier use the same transforms for each load-bearing beam.
 export const gantries = [-30, -157, -282].map((z, i) => ({
   z,
   key: 10000 + i,
   beams: [] as T.Matrix4[],
-  age: -1,
+  ...hoist(),
 }))
 export const panorama = new T.TextureLoader().load(bayUrl)
 panorama.colorSpace = T.SRGBColorSpace
@@ -83,9 +107,10 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
     vec2 waves=slope*(.72+storm)+vec2(.125*g,.176*f)*(1.+storm*.85);
     vec3 ref=reflect(ray,normalize(vec3(-waves.x,1.,-waves.y)));
     vec3 light=baySky(sky,ref);
-    float sun=pow(max(0.,dot(ref,normalize(vec3(.54,.075,-1.)))),170.);
+    float sun=pow(max(0.,dot(ref,solarAxis)),170.);
     vec3 c=mix(vec3(.004,.035,.059)*(1.+f),light,.12+.39*pow(1.+ray.y,3.));
-    c+=vec3(1.,.51,.19)*sun*(.55+f*.6)*conditions.y*(1.-conditions.z);
+    vec3 glint=mix(vec3(1.,.51,.19),vec3(1.,.93,.81),day);
+    c+=glint*sun*(.65+f*.6)*(conditions.y+.72*day)*(1.-conditions.z)*(1.-conditions.w);
     c=harbour(c,p,waves,d,ray.y);
     if(splash.z<5.){
       float r=length(p.xz-splash.xy)+f*1.22;
@@ -167,7 +192,9 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
   let railKey = 0
   const sections = new Map<number, { mesh: T.InstancedMesh; i: number; base: T.Matrix4 }[]>()
   const obj = new T.Object3D()
-  const groups = new Map<string, Map<T.Material, { mat: T.Matrix4; color: T.Color; key: number }[]>>()
+  const groups = new Map<string, Map<T.Material, { mat: T.Matrix4; color: T.Color; key: number; site?: string }[]>>()
+  const buildingSections = new Map<string, { mesh: T.InstancedMesh; i: number; base: T.Matrix4 }[]>()
+  let buildingKey = ''
   const temp = new T.Vector3()
   function add(
     m: T.Material,
@@ -191,7 +218,7 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
     if (rotation) obj.quaternion.copy(rotation)
     obj.updateMatrix()
     const mat = obj.matrix.clone()
-    group.get(m)!.push({ mat, color: new T.Color(color), key: railKey })
+    group.get(m)!.push({ mat, color: new T.Color(color), key: railKey, site: buildingKey || undefined })
     if (railKey >= 10000 && (m === oxide || m === steel) && w >= 0.6)
       gantries[railKey - 10000].beams.push(mat)
   }
@@ -494,34 +521,15 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
     const z = crane.z
     crane.beams.length = 0
     const b = 694
-    add(stone, P(b, -12, z), 50, 8, 38)
-    for (let j = -4; j <= 4; j++) {
-      add(warm, P(b + 24.95, -8, z + j * 4), 0.22, 0.2, 1.25)
-      add(steel, P(b + 25.1, -10, z + j * 4), 0.39, 4.8, 0.67)
-      for (let k = 0; k < 3; k++) {
-        const q = b - 17 + k * 11
-        add(
-          under,
-          P(q, -6.7, z + j * 3.4),
-          10.9,
-          2.6,
-          3.19,
-          0,
-          0,
-          0,
-          ['#537881', '#d36532', '#284e58', '#9cabb1'][(k + j + 4) % 4],
-        )
-        add(slate, P(q, -5.37, z + j * 3.4), 10.8, 0.055, 0.085)
-      }
-    }
+    // All three cranes now share the upper apron at y=0.
     for (const side of [-1, 1]) {
-      add(steel, P(b + side * 12, -7.6, z), 0.43, 0.66, 37.5)
-      for (let j = -2; j <= 2; j++) add(warm, P(b + side * 12, -7.21, z + j * 8), 0.33, 0.14, 1.32)
+      add(steel, P(b + side * 13, 0.06, z), 0.43, 0.12, 37.5)
+      for (let j = -2; j <= 2; j++) add(warm, P(b + side * 13, 0.14, z + j * 8), 0.33, 0.08, 1.32)
     }
     railKey = crane.key
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) {
-        beam(oxide, P(b + side * 13, -8, z + end * 11), P(b + side * 8, 20, z + end * 6), 1.62)
+        beam(oxide, P(b + side * 13, 0, z + end * 11), P(b + side * 8, 20, z + end * 6), 1.62)
         beam(oxide, P(b + side * 8, 20, z + end * 6), P(b - 4, 37, z + end * 2), 0.8)
         beam(wire, P(b - 4, 37, z + end * 2), P(b + 51, 25, z + end * 2), 0.245)
         beam(wire, P(b - 4, 37, z + end * 2), P(b - 27, 21, z + end * 2), 0.245)
@@ -556,9 +564,11 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
     railKey = 0
   }
   // Working harbour with stacked freight containers and gantry cranes.
-  for (const z of [44, 135, -860]) {
-    add(stone, P(721, -15.64, z), 109, 3.6, 62)
+  for (const z of [44, 135, -95, -220, -355, -490, -860]) {
+    const dockWidth = z === -220 ? 150 : z === -490 ? 170 : 109
+    add(stone, P(721, -15.64, z), dockWidth, 3.6, 62)
     for (let i = 0; i < 32; i++) {
+      if (portBuildings.some((building) => building.z === z && 698 + Math.floor(i / 8) * 11 + 5.36 > building.x - building.w / 2 - 3)) continue
       const col = ['#364457', '#be4d29', '#207392', '#cec7ac'][i % 4]
       for (let k = 0; k < 1 + (i % 3); k++)
         add(
@@ -573,6 +583,8 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
           col,
         )
     }
+    // The four occupied dock platforms have offices in the old crane footprints.
+    if (portBuildings.some((building) => building.z === z)) continue
     for (const side of [-1, 1]) {
       const q = z + side * 17
       for (const sign of [-1, 1]) {
@@ -585,6 +597,149 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
       lamp(P(754, 13, q), 7, 0)
       add(warning, P(754, 15, q), 0.77, 0.74, 0.74)
     }
+  }
+  // Tideway Quay used to have cranes and cargo stacks only. Put occupied
+  // port buildings on those existing dock platforms so the approach has a
+  // visible skyline and terminal frontage instead of an empty water edge.
+  const portSigns = new Map(
+    portBuildings.map((building) => {
+      const ctx = canvas(512, 112)
+      ctx.fillStyle = '#111c25'
+      ctx.fillRect(0, 0, 512, 112)
+      ctx.fillStyle = '#d7a46b'
+      ctx.fillRect(0, 0, 10, 112)
+      ctx.fillRect(18, 94, 476, 3)
+      ctx.fillStyle = '#f1eee5'
+      ctx.textBaseline = 'middle'
+      ctx.font = '700 40px sans-serif'
+      ctx.fillText(
+        building.id === 'port:office'
+          ? 'TIDEWAY PORT'
+          : building.id === 'port:terminal'
+            ? 'QUAY 07 · CARGO'
+            : building.id === 'port:control'
+              ? 'HARBOUR CONTROL'
+              : 'CUSTOMS  /  FREIGHT',
+        30,
+        45,
+        460,
+      )
+      ctx.fillStyle = '#a9c4c7'
+      ctx.font = '600 15px sans-serif'
+      ctx.fillText('EAST DOCKS  /  EST. 2088', 31, 78)
+      const sign = new T.MeshBasicMaterial({ map: texture(ctx), toneMapped: false })
+      return [building.id, sign] as const
+    }),
+  )
+  const glazing = towersMap.clone()
+  glazing.offset.set(0.338, 0.15)
+  glazing.repeat.set(0.324, 0.67)
+  const officeGlass = new T.MeshBasicMaterial({map: glazing})
+  facade(officeGlass)
+  for (const building of portBuildings) {
+    const { x, z, w, d, h, floors, tint, site } = building
+    const dock = -13.84,
+      base = dock + 0.65,
+      floorHeight = h / floors
+    buildingKey = site.id
+    add(stone, P(x, dock + 0.55, z), w + 6, 1.1, d + 6)
+    add(oxide, P(x, base + 2, z), w + 2, 4, d + 2, 0, 0, 0, '#684a3d')
+    const crown = site.id === 'port:control' ? 2.1 : site.id === 'port:office' ? 1 : 0.35
+    const upper = base + h - floorHeight * 2
+    add(officeGlass, P(x, base + 2 + h / 2, z), w, h - 4, d)
+    for (let floor = 1; floor < floors; floor++) {
+      const y = base + floor * floorHeight
+      const rim = floor === floors - 2 ? crown : 0.32
+      add(stone, P(x, y, z), w + 2 * rim, 0.34, d + 2 * rim, 0, 0, 0, tint)
+      if (floor === floors - 2 || floor === 3)
+        add(lit, P(x, y - 0.19, z), w + 0.39, 0.075, d + 0.39, 0, 0, 0, '#edb682')
+    }
+    // Vertical sun screens face the boulevard. The control room cantilevers
+    // over the berth, with a separate strip of glazing below the roof.
+    for (const side of [-1, 1]) {
+      for (let i = -4; i <= 4; i++) {
+        const pz = z + i * (d - 1.2) / 8
+        add(wire, P(x + side * (w / 2 + 0.15), base + h / 2 + 2, pz), 0.48, h - 4, 0.16)
+        if (i % 3 === 0) add(lit, P(x + side * (w / 2 + 0.405), upper - 3, pz), 0.05, 5.35, 0.096)
+      }
+      for (const edge of [-1, 1])
+        add(stone, P(x + side * (w/2 - 0.22), base + h / 2, z + edge * (d/2 - 0.22)), 1.18, h, 1.18, 0, 0, 0, tint)
+      add(steel, P(x + side * (w/2 + 0.58), upper - 1.53, z), 0.22, 3.2, d * 0.7)
+      add(portSigns.get(site.id)!, P(x + side * (w/2 + 0.74), upper - 1.53, z), d * 0.68, 2.73, 0.09, side * Math.PI/2)
+    }
+    if (crown > 1) {
+      add(officeGlass, P(x, upper + floorHeight, z), w + 3, floorHeight * 2, d + 3)
+      add(steel, P(x, base + h, z), w + 4.6, 0.63, d + 4.6)
+    }
+    const mast = x + w * 0.34
+    add(wire, P(mast, base + h + 5.4, z - 6), 0.26, 11, 0.26)
+    for(const y of [4.5, 7.3, 9.64])
+      add(wire,P(mast, base + h + y, z - 6), 0.14, 0.14, 3.57)
+    add(warning,P(mast, base + h + 11, z - 6), 0.39, 0.42, 0.39)
+    // Give the terminal a row of roller doors; the other buildings get a
+    // glazed public entrance and an individually named dock sign.
+    if (site.id === 'port:terminal') {
+      for (let bay = -1.5; bay <= 1.5; bay++) {
+        const px = x + bay * 6.1
+        add(steel, P(px, base + 1.78, z + d / 2 + 1.08), 3.75, 3.22, 0.19, 0, 0, 0, '#34424a')
+        for (let slat = 0; slat < 7; slat++)
+          add(stone, P(px, base + 0.39 + slat * 0.4, z + d / 2 + 1.2), 3.43, 0.065, 0.06, 0, 0, 0, '#9ba1a0')
+        add(stone, P(px, base + 3.55, z + d / 2 + 1.15), 4.05, 0.24, 0.36, 0, 0, 0, '#c5a06f')
+        add(warm, P(px, base + 3.78, z + d / 2 + 1.17), 1.75, 0.12, 0.12, 0, 0, 0, '#ffca81')
+        add(stone, P(px, dock + 0.14, z + d / 2 + 3.12), 4.25, 0.28, 4.15, 0, 0, 0, '#72777a')
+      }
+    } else {
+      add(steel, P(x, base + 2.2, z + d / 2 + 0.13), w * 0.47, 3.9, 0.18, 0, 0, 0, '#a8c8d1')
+      add(steel, P(x, base + 4.42, z + d / 2 + 1.1), w * 0.62, 0.38, 2.5, 0, 0, 0, '#d0a270')
+    }
+    add(steel, P(x, base + 6.3, z + d / 2 + 0.23), w * 0.83, 2.12, 0.24, 0, 0, 0, '#29343b')
+    add(portSigns.get(site.id)!, P(x, base + 6.3, z + d / 2 + 0.37), w * 0.79, 1.83, 0.09)
+    for (let lamp = -1; lamp <= 1; lamp++)
+      add(warm, P(x + lamp * w * 0.28, base + 4.13, z + d / 2 + 1.16), 0.32, 0.12, 0.23, 0, 0, 0, '#ffd39a')
+    add(stone, P(x, dock + h + 0.74, z), w + 2.5, 0.7, d + 2.5)
+    add(steel, P(x, dock + h + 1.35, z), w * 0.72, 0.54, d * 0.68, 0, 0, 0, '#53636c')
+    for (const side of [-1, 1]) {
+      add(warning, P(x + side * (w * 0.39), dock + h + 1.1, z), 0.52, 0.32, 0.52)
+      add(steel, P(x + side * (w * 0.35), dock + h + 3.4, z), 0.28, 3.8, 0.28)
+    }
+    for (let i = -2; i <= 2; i++)
+      add(steel, P(x + i * 4.8, base + 1, z + d / 2 + 1.3), 0.2, 2, 0.2)
+    for (const side of [-1, 1]) {
+      add(steel, P(x + side * (w / 2 + 0.58), base + 2, z + d / 2 - 1), 0.19, 4.2, 0.19, 0, 0, 0, '#6a7072')
+      add(steel, P(x + side * (w / 2 + 0.58), base + 2, z - d / 2 + 1), 0.19, 4.2, 0.19, 0, 0, 0, '#6a7072')
+    }
+    if (site.id === 'port:office') {
+      add(warning, P(x - 2.05, dock + h + 1.81, z), 0.34, 0.09, 5.1, 0, 0, 0, '#f4c47d')
+      add(warning, P(x, dock + h + 1.81, z), 3.25, 0.09, 0.34, 0, 0, 0, '#f4c47d')
+      add(warning, P(x + 2.05, dock + h + 1.81, z), 0.34, 0.09, 5.1, 0, 0, 0, '#f4c47d')
+    }
+  }
+  buildingKey = ''
+  // Add the small functional cues that make the freight platforms read as
+  // working docks: marked truck lanes, scupper drains and reflective bollards.
+  for (const z of [44, 135, -95, -220, -355, -490, -860]) {
+    const width = z === -220 ? 150 : z === -490 ? 170 : 109,
+      left = 721 - width / 2 + 1.2,
+      right = 721 + width / 2 - 1.2
+    for (const edge of [left, right]) {
+      add(warm, P(edge, -13.78, z), 0.12, 0.05, 55, 0, 0, 0, '#d7b77f')
+      for (let k = -2; k <= 2; k++) {
+        const q = z + k * 11
+        add(steel, P(edge, -13.25, q), 0.56, 1.18, 0.56, 0, 0, 0, '#48545a')
+        add(warm, P(edge, -12.91, q), 0.59, 0.15, 0.59, 0, 0, 0, '#f3bd70')
+        add(stone, P(edge, -13.79, q + 4.9), 0.72, 0.1, 1.85, 0, 0, 0, '#92908a')
+        add(steel, P(edge, -13.76, q + 4.9), 0.09, 0.06, 1.55, 0, 0, 0, '#29383c')
+      }
+      for (const k of [-1, 1]) {
+        const q = z + k * 22
+        beam(steel, P(edge, -13.7, q), P(edge, -5.4, q), 0.15)
+        add(slate, P(edge, -1.1, q), 0.72, 0.34, 0.72)
+        lamp(P(edge, -0.83, q), 3.8, 0, '#ffcf8a')
+      }
+    }
+    // A broken centre line guides container movers through the apron.
+    for (let k = -2; k <= 2; k++)
+      add(lit, P(740, -13.75, z + k * 8), 0.13, 0.055, 4.1, 0, 0, 0, '#d6d9d7')
   }
   for (let i = 0; i < 22; i++) {
     const x = 848 + random() * 67,
@@ -640,6 +795,11 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
         mesh.setMatrixAt(i, mat)
         mesh.setColorAt(i, color)
       })
+      list.forEach(({ mat, site }, i) => {
+        if (!site) return
+        if (!buildingSections.has(site)) buildingSections.set(site, [])
+        buildingSections.get(site)!.push({ mesh, i, base: mat })
+      })
       if (m === steel || m === stone || m === wire || m === rock || m === bush) mesh.layers.enable(2)
       if (m !== canopy && m !== flare && m !== under && m !== bush && m !== rock) mesh.layers.enable(3)
       if (m === under) mesh.layers.set(1)
@@ -690,6 +850,46 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
   const pose = new T.Matrix4(),
     axisShift = new T.Matrix4()
   const lastPose = new Map<number, number>()
+  const portTransform = new T.Matrix4(),
+    portPivot = new T.Matrix4(),
+    portMove = new T.Matrix4(),
+    portZero = new T.Matrix4().makeScale(0, 0, 0)
+  const collapsedBuildings = new Set<string>()
+  function movePortBuildings() {
+    for (const building of portBuildings) {
+      const id = building.site.id,
+        parts = buildingSections.get(id)
+      if (!parts) continue
+      if (!ruins.has(id)) {
+        if (!collapsedBuildings.delete(id)) continue
+        for (const part of parts) {
+          part.mesh.setMatrixAt(part.i, part.base)
+          part.mesh.instanceMatrix.needsUpdate = true
+        }
+        continue
+      }
+      collapsedBuildings.add(id)
+      const start = falling.get(id)
+      if (start === undefined) {
+        for (const part of parts) {
+          part.mesh.setMatrixAt(part.i, portZero)
+          part.mesh.instanceMatrix.needsUpdate = true
+        }
+        continue
+      }
+      const age = destruction.clock - start
+      if (age < 0) continue
+      const progress = T.MathUtils.smoothstep(age, 0, 2.4)
+      portTransform
+        .makeRotationZ((Math.sin(building.x + building.z) > 0 ? 1 : -1) * progress * 0.92)
+        .setPosition(building.x, -13.19 - Math.min(10, age * age * 1.35), building.z)
+      portTransform.multiply(portPivot.makeTranslation(-building.x, 13.19, -building.z))
+      for (const part of parts) {
+        part.mesh.setMatrixAt(part.i, portMove.multiplyMatrices(portTransform, part.base))
+        part.mesh.instanceMatrix.needsUpdate = true
+      }
+    }
+  }
   function moveCranes() {
     for (const crane of gantries) {
       const { z, key } = crane,
@@ -703,8 +903,8 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
       for (const { mesh, i, base } of sections.get(key) ?? []) {
         const boom = base.elements[13] > 16
         const angle = -(swing * 0.93 + bounce) + (boom ? sink * 0.68 : 0)
-        pose.makeRotationZ(angle).setPosition(706 + sink * 5, -8 - 19 * sink, z)
-        pose.multiply(axisShift.makeTranslation(-706, 8, -z))
+        pose.makeRotationZ(angle).setPosition(707 + sink * 5, -27 * sink, z)
+        pose.multiply(axisShift.makeTranslation(-707, 0, -z))
         mesh.setMatrixAt(i, age < 0 ? base : fallen.multiplyMatrices(pose, base))
         mesh.instanceMatrix.needsUpdate = true
       }
@@ -715,6 +915,7 @@ export function bay(scene: T.Scene, noise: T.Texture, clock: { value: number }, 
     geo,
     sea,
     update(t: number, camera: T.Camera) {
+      movePortBuildings()
       for (const sector of sectors)
         sector.mesh.visible = sector.center.distanceToSquared(camera.position) < sector.reach
       moveCranes()

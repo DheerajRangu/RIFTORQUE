@@ -1,4 +1,33 @@
+import {motorMix} from './motor-mix'
+import {burnout} from './burnout'
+import { cityCrews } from './city-crews'
+import { relay, beginRelay, relayStep, relayReward, totalGates } from './district-rush'
+import {meteorRace} from './meteor'
+import {meteor} from './meteor-rules'
+import { roof, roofHint, roofStart } from './roof-run'
+import { instantReplay } from './instant'
+import { stage, yieldStartup } from './startup'
+import { drivetrain } from './tachometer'
+import {lantern} from './lantern-course'
+import {lanternRun} from './lantern-run'
+import {skyRun,skyStart} from './skyport-course'
+import {skyRace} from './skyport-race'
+import {highwayHeist} from './highway'
+import {invasion,approach as alienStart} from './invasion-rules'
+import {alienInvasion} from './invasion'
+import {hunt} from './hunt-rules.ts'
+import {stormHunters} from './storm-hunters'
+import {death} from './death-rules'
+import {deathHighway} from './death-highway'
+import {raid} from './highway-rules'
+import {raidHooks} from './drive'
+import {freight,beginFreight,reportFreight} from './freight-run'
+import { nightClubs, bayAt, stripRun } from './night-strip'
+import {slalom} from './slalom'
+import {worldTime} from './scene'
 import { launchDeck } from './launch'
+import { startupError, watchGame } from './lifecycle'
+import { resetProbe } from './lighting'
 import { live as outbreakLive, run as outbreak } from './outbreak-rules'
 import { outbreakFrame, outbreakHud, shelter, launchOutbreak, shoot } from './outbreak'
 import { arenaFrame, launchMayhem, leaveArena, pit, refreshPit } from './mayhem'
@@ -57,14 +86,15 @@ import { slide } from './handling'
 import { rewards } from './rewards'
 import { stunt, trickLabel, startLine, avenue } from './stunts'
 import './mirage.css'
-import {weather,air} from './forecast'
+import {weather,air,advanceHour,compatible} from './forecast'
 import { showroom } from './showroom'
 import { wreck as sinking } from './overboard'
 import { surface } from './collapse'
 import { heat, hotStart } from './pursuit'
 import { destruction } from './demolition'
-import { beginReplay, stopReplay, playReplay, replaying } from './replay'
-import { impactSite } from './crash'
+import { beginReplay, stopReplay, playReplay, replaying, replayLens, views as replayViews } from './replay'
+import { impactSite, rebindCar } from './crash'
+import { installCar } from './rt017'
 import { board, result, showBoard, showResult, selected, next } from './tour'
 import { recordLabel, progress } from './career'
 import {
@@ -78,8 +108,9 @@ import {
 } from './climate'
 import { covered } from './blocks'
 import { chart } from './atlas'
-import { route } from './drive'
-import { districts, cityJobs, onRidge, ridge } from './metro-map'
+import { route, ridgeAlert } from './drive'
+import { centralLight } from './signals'
+import { districts, cityJobs, onRidge, ridge,trailOffset } from './metro-map'
 import { destinations, portStart } from './geography'
 import { trails } from './trails'
 import { garage, earn, parts, price, buy, cars } from './garage'
@@ -93,10 +124,11 @@ import { expedition as trip, champion, legend, spawnFor } from './league'
 import { rush, routes, course, beginRush, settle, paintUnlocks, medals } from './overdrive'
 import { ghost, raceHud, raceStep, showGates } from './rush-race'
 import * as T from 'three'
-import { render, player, cam, scene, quality, resize, prepareMobile } from './scene'
+import { studio } from './photo-mode'
+import { render, player, cam, scene, quality, resize, prepareDistricts, prepareFirstView, pedestrians } from './scene'
 import {
   init,
-  drive,
+  drive, driveSession, currentCar,
   keys,
   state,
   reset,
@@ -120,8 +152,8 @@ import { el, event, update, end, toggle, modes, panel, notify, records, report }
 import { cabin } from './interior'
 
 const menu = el('menu') as HTMLDialogElement
-window.addEventListener('weatherChange',()=>{hour=weather.hour;labels()})
-let hour = weather.hour,
+window.addEventListener('weatherChange',()=>{hour=advanceHour(weather.hour,0,weather.clock);labels()})
+let hour = advanceHour(weather.hour,0,weather.clock),
   view = 0,
   paint = 3,
   paused = false,
@@ -175,7 +207,7 @@ const cameras = ['Chase', 'Cockpit', 'Cinematic', 'Wide', 'Hood']
 const { cockpit, wheel, instruments } = cabin()
 scene.add(cam)
 cam.add(cockpit)
-let audio: AudioContext | undefined, volume: GainNode, engine: OscillatorNode, osc: OscillatorNode
+let audio: AudioContext | undefined, volume: GainNode, motor: ReturnType<typeof motorMix>, tyreBand:BiquadFilterNode
 let siren: OscillatorNode, policeGain: GainNode, sirenPan: StereoPannerNode
 let rumble: GainNode, thump: GainNode, scrub: GainNode, squeal: GainNode
 let collisionSound: AudioBuffer, breakingGlass: AudioBuffer
@@ -221,11 +253,12 @@ function audioToggle() {
     const source = audio.createBufferSource()
     source.buffer = bed
     source.loop = true
-    function band(hz: number, width: number) {
+    function band(hz: number, width: number, tyre=false) {
       const filter = audio!.createBiquadFilter()
       filter.type = 'bandpass'
       filter.frequency.value = hz
       filter.Q.value = width
+      if(tyre)tyreBand=filter
       const gain = audio!.createGain()
       gain.gain.value = 0
       source.connect(filter)
@@ -235,7 +268,7 @@ function audioToggle() {
     }
     rumble = band(74, 0.88)
     scrub = band(870, 2.6)
-    squeal = band(2130, 8)
+    squeal = band(1460, 14, true)
     thump = band(277, 0.56)
     source.start()
     siren = audio.createOscillator()
@@ -247,26 +280,17 @@ function audioToggle() {
     policeGain.connect(sirenPan)
     sirenPan.connect(volume)
     siren.start()
-    const filter = audio.createBiquadFilter()
-    filter.frequency.value = 390
-    filter.connect(volume)
-    engine = audio.createOscillator()
-    osc = audio.createOscillator()
-    const harmonics = audio.createPeriodicWave(
-      new Float32Array(9),
-      new Float32Array([0, 0.69, 0.28, 0.49, 0.36, 0.12, 0.21, 0.05, 0.07]),
-    )
-    engine.setPeriodicWave(harmonics)
-    osc.type = 'triangle'
-    for (const node of [engine, osc]) {
-      node.connect(filter)
-      node.start()
-    }
+    motor=motorMix(audio,source,volume)
   }
   audio.resume()
   muted = !muted
   sound()
 }
+const bodyKey = 'riftorque.rt017.body'
+let conceptBody = false
+try {
+  conceptBody = localStorage.getItem(bodyKey) === 'concept'
+} catch {}
 function preferences() {
   try {
     localStorage.setItem(
@@ -274,10 +298,12 @@ function preferences() {
       JSON.stringify({
         paint,
         graphics: quality.level,
+        cinema: quality.cinema,
         film: quality.film,
         mobilePreset: 1,
         assisted: steering.assisted,
         action: director.enabled,
+        blood: pedestrians.bloodEnabled,
       }),
     )
   } catch {}
@@ -287,9 +313,11 @@ try {
   if (Number.isInteger(prefs.paint) && canPaint(prefs.paint)) {
     paint = prefs.paint
   }
+  if (typeof prefs.blood === 'boolean') pedestrians.setBlood(prefs.blood)
   if (typeof prefs.action === 'boolean') director.enabled = prefs.action
   if (Number.isInteger(prefs.graphics) && prefs.graphics >= 0 && prefs.graphics < 4) {
     quality.level = prefs.graphics
+    quality.cinema = prefs.graphics === 3 && prefs.cinema === true
     resize()
   } else if (typeof prefs.film === 'boolean' && (!mobile || prefs.mobilePreset === 1)) {
     quality.film = prefs.film
@@ -314,6 +342,7 @@ const dealer = showroom(() => {
   labels()
 })
 const deck = launchDeck(menu, dealer.previewCar, () => player.paint.color.getStyle())
+const instant = instantReplay(renderer.domElement, () => { if (paused) pause() })
 el('showCars').onclick = () => dealer.open()
 dealer.dialog.addEventListener('close', () => deck.refresh())
 function labels() {
@@ -333,7 +362,7 @@ function labels() {
     : 'The Unstoppable Train' + (garage.trainBest ? ' / ' + garage.trainBest : '')
   el('blackoutMode').textContent = blackoutLive()
     ? 'Restart Blackout'
-    : 'Midnight Blackout' + (garage.blackoutBest ? ' / ' + garage.blackoutBest : '')
+    : 'Blackout Protocol' + (garage.blackoutBest ? ' / ' + garage.blackoutBest : '')
   el('volcanoMode').textContent =
     paradise.active && paradise.volcano
       ? 'Restart Volcano'
@@ -376,7 +405,9 @@ function labels() {
   el('showCars').textContent = 'Garage  /  ' + cars[garage.selected].name
 
   el('actionCam').textContent = 'Action cam / ' + (director.enabled && !reduced.matches ? 'On' : 'Off')
-  el('quality').textContent = 'Graphics  /  ' + ['Low', 'Medium', 'High', 'Ultra'][quality.level]
+  el('bloodEffects').textContent = 'Blood effects / ' + (pedestrians.bloodEnabled ? 'On' : 'Off')
+  el('bloodEffects').setAttribute('aria-pressed',String(pedestrians.bloodEnabled))
+  el('quality').textContent = 'Graphics  /  ' + (quality.cinema ? 'Cinematic' : ['Low', 'Medium', 'High', 'Ultra'][quality.level])
   el('assist').textContent = 'Lane assist  /  ' + (steering.assisted ? 'On' : 'Off')
   el('chaosStats').textContent =
     destruction.towers +
@@ -405,7 +436,7 @@ function labels() {
       : 'City map & fast travel'
   el('climate').hidden = true
   el('climate').textContent = 'Weather  /  ' + climateName()
-  el('time').textContent = 'Time  /  ' + timeLabel(hour)
+  el('time').textContent = weather.clock===1?'Time  /  Device':'Time  /  ' + timeLabel(hour)
   el('records').textContent =
     progress(records).rank +
     '   /   ' +
@@ -498,7 +529,7 @@ function showChart() {
   menu.close()
   jobLabels()
   routing(false)
-  chart(page)
+  chart(page===3 ? 0 : page)
   atlas.showModal()
 }
 function closeChart() {
@@ -517,7 +548,97 @@ el('map').onkeydown = (e) => {
   }
 }
 el('back').onclick = closeChart
+let regatta: ReturnType<typeof slalom> | undefined
+const convoyRun=highwayHeist(scene,player.root,()=>{
+  launchWorld(0,-1,false,false,undefined,true)
+  hour=18.4
+},halt,()=>launchWorld(0,-1,false,false))
+const escapeRun=deathHighway(scene,player.root,()=>{
+  launchWorld(0,-1,false,false,undefined,true)
+  showTankers??=tankers(scene)
+  hour=18.7
+},halt,()=>launchWorld(0,-1,false,false))
+const hunters=stormHunters(scene,player.root,()=>{
+  launchWorld(0,-1,false,false,{x:2.55,z:1110})
+  hour=17.8
+},halt,()=>launchWorld(0,-1,false,false))
+const aliens=alienInvasion(scene,player.root,()=>{
+  launchWorld(0,-1,false,false,alienStart)
+  hour=18.65
+},halt,()=>launchWorld(0,-1,false,false))
+const meteorRun=meteorRace(scene,player.root,()=>{
+  launchWorld(0,-1,false,false,undefined,true)
+  hour=18.95
+},halt,()=>launchWorld(0,-1,false,false))
+el('meteorMenu').onclick=()=>{
+  if(retireCrew())return
+  menu.close()
+  meteorRun.open()
+}
+raidHooks.clear=()=>{meteorRun.clear();convoyRun.clear();escapeRun.clear();hunters.clear();aliens.clear()}
+el('alienMenu').onclick=()=>{
+  if(retireCrew())return
+  menu.close()
+  aliens.open()
+}
+el('huntMenu').onclick=()=>{
+  if(retireCrew())return
+  menu.close()
+  hunters.open()
+}
+el('deathMenu').onclick=()=>{
+  if(retireCrew())return
+  menu.close()
+  escapeRun.open()
+}
+el('raidMenu').onclick=()=>{
+  if(retireCrew())return
+  menu.close()
+  convoyRun.open()
+}
+const clubs=nightClubs(scene,player.root,halt,unpause,(back,midnight)=>{
+  launchWorld(0,-1,false,false,back?{x:-240,z:815,yaw:Math.PI}:{x:-238.47,z:945})
+  hour=midnight?0:21
+},gateSound,()=>empire.open(),()=>{cancelPower();finishPaint();labels()})
+const sprint=skyRace(scene,player.root,()=>{
+  launchWorld(0,-1,false,false,skyStart)
+  hour=19.25
+},halt,()=>launchWorld(0,-1,false,false,districts[6]))
+const driftRun=lanternRun(spawn=>{
+  launchWorld(0,-1,false,false,spawn)
+  hour=19.5
+},halt,()=>launchWorld(0,-1,false,false,districts[7]))
 const visit = visiting(renderer, keys, {
+  lantern:driftRun.begin,
+  sky:sprint.launch,
+  clubs:()=>clubs.open(),
+  trail(){
+    const z=-1580,x=ridge(z).x+trailOffset(z)
+    const yaw=Math.atan2(x-ridge(z-5).x-trailOffset(z-5),5)
+    launchWorld(0,-1,false,false,{x,z,yaw})
+    notify('Cedar Trail · Follow the green branch to the exit',3)
+  },
+  freight(){
+    launchWorld(0,-1,false,false,{x:642.55,z:-61})
+    hour=20.25
+    beginFreight()
+  },
+  launch(){
+    regatta ??= slalom(scene,cam)
+    regatta.start()
+  },
+  sail(dt,input){
+    const result=regatta!.step(dt,input,worldTime.value)
+    if(audio&&!muted){
+      motor.other(39+result.speed*3.4,66+result.speed*4.2)
+      policeGain.gain.value=scrub.gain.value=squeal.gain.value=0
+      rumble.gain.value=result.speed*.012
+      volume.gain.value=.028
+    }
+    render(dt,hour,false,false,false,false)
+    return result
+  },
+  dock(){regatta?.stop()},
   switchMode(active) {
     el('hud').hidden = active
     player.root.visible = true
@@ -556,9 +677,24 @@ const visit = visiting(renderer, keys, {
     notify('Kasumi Grand Crossing · Car delivered', 3)
   },
 })
+const streetLeague = cityCrews(scene, start => {
+  end()
+  clearSeries()
+  reset(false,247,start)
+  angle=state.yaw
+  view=orbit=tilt=0
+  closeChart()
+},notify)
 let page = 0,
   routeMode = false
 function routing(enabled: boolean) {
+  el('crewPolice').hidden = page !== 3
+  el('routing').hidden = page === 3
+  if (page === 3) {
+    routeMode=false
+    streetLeague.labels()
+    return
+  }
   routeMode = enabled
   el('fast').setAttribute('aria-pressed', String(!enabled))
   el('routeMode').setAttribute('aria-pressed', String(enabled))
@@ -567,15 +703,32 @@ function routing(enabled: boolean) {
     'disabled',
     !!(event.active || rush.active || trip.stage >= 0 || track.active || !heat.free),
   )
+  el('districtRush').hidden = page !== 0 || el('routeMode').hasAttribute('disabled') || outbreakLive() || !!trip.map
   el('cruise').hidden = page !== 2 || el('routeMode').hasAttribute('disabled')
   const left = 14 - stampCount(garage.cityStamps)
   el('cruise').textContent = left && left < 14 ? 'Drive last ' + left : 'Drive all 14'
   el('mapNote').textContent =
-    enabled && page === 2
+    !enabled && !el('districtRush').hidden
+      ? 'District Rush · Start at Royal Marina. Drive 4 gates, then fly to Skyport. ' +
+        (garage.districtBest ? 'Best ' + garage.districtBest.toFixed(1) + ' s' : 'First win +500 CR') +
+        ' · Travel ends your run.'
+      : enabled && page === 2
       ? 'Drive through the light strips to earn credits. Set GPS keeps your current run.'
       : enabled
         ? 'Choose a stop to guide your drive. Damage and police pursuit stay active.'
         : 'Travel restores the city, ends events and clears your pursuit bonus.'
+}
+el('districtRush').onclick = () => {
+  if (el('districtRush').hidden) return
+  end()
+  clearSeries()
+  reset(false, 247, districts[2])
+  angle = state.yaw
+  view = orbit = tilt = 0
+  beginRelay()
+  ghost.district.begin(garage.districtBest)
+  closeChart()
+  notify('District Rush · Drive to Industrial Harbour · 45 s', 3)
 }
 el('cruise').onclick = () => {
   startCruise(garage.cityStamps)
@@ -587,7 +740,7 @@ el('routeMode').onclick = () => routing(true)
 el('cancelNav').onclick = () => {
   setGoal(null)
   routing(false)
-  chart(page)
+  chart(page===3 ? 0 : page)
 }
 function navigate(group: number, index: number) {
   if (!routeMode) return false
@@ -614,13 +767,14 @@ function jobLabels() {
 function changeStops(next: number) {
   page = next
   routing(routeMode)
-  ;['metroPorts', 'ports', 'mixedPorts'].forEach((id, i) => (el(id).hidden = i !== page))
-  ;['districtTab', 'portTab', 'mixedTab'].forEach((id, i) =>
+  ;['metroPorts', 'ports', 'mixedPorts', 'crewGrid'].forEach((id, i) => (el(id).hidden = i !== page))
+  ;['districtTab', 'portTab', 'mixedTab', 'crewTab'].forEach((id, i) =>
     el(id).setAttribute('aria-pressed', String(i === page)),
   )
-  chart(page)
+  chart(page===3 ? 0 : page)
 }
 el('districtTab').onclick = () => changeStops(0)
+el('crewTab').onclick = () => changeStops(3)
 el('portTab').onclick = () => changeStops(1)
 el('mixedTab').onclick = () => changeStops(2)
 boroughs.forEach((b, i) => {
@@ -826,6 +980,15 @@ function mirage() {
   if (paused) pause()
 }
 el('mirage').onclick = mirage
+function rooftops() {
+  clearSeries()
+  end()
+  reset(false,247,roofStart)
+  view=angle=orbit=tilt=0
+  el('hud').hidden=false
+  if(paused)pause()
+}
+el('roofRun').onclick=rooftops
 function manhunt() {
   clearSeries()
   end()
@@ -1177,7 +1340,23 @@ function photo() {
   el('hud').hidden = !el('hud').hidden
 }
 el('photo').onclick = photo
+const lensStudio = studio(()=>hour)
+function openStudio(){
+  if (visit.active || replaying() || !heat.free || track.active || rush.active || event.active || chaos.active || outbreakLive() || trip.stage>=0) {
+    notify('Photo mode • free drive only')
+    return
+  }
+  if (paused) pause()
+  lensStudio.open()
+}
+el('openStudio').onclick=openStudio
+el('hintToggle').onclick=()=>{
+  const hidden=el('hud').classList.toggle('compactHints')
+  el('hintToggle').textContent=hidden?'Show keys':'Hide keys'
+}
 document.addEventListener('pointerdown', () => {
+  if (life.blocked()) return
+  if (lensStudio.active) return
   if (el('hud').hidden && !visit.active && !replaying()) photo()
 })
 function changeFlight() {
@@ -1241,6 +1420,10 @@ el('fly').onclick = (e) => {
   if (!paused && e.detail === 0) changeFlight()
 }
 function shockwave() {
+  if(meteor.active){meteorRun.guard();return}
+  if(invasion.active){aliens.pulse();return}
+  if(hunt.active){hunters.shield();return}
+  if(convoyRun.pulse())return
   if (shoot()) return
   if (mayhemLive()) {
     flip()
@@ -1278,6 +1461,7 @@ el('pulse').onclick = (e) => {
   if (!paused && e.detail === 0) shockwave()
 }
 el('quickFix').onclick = () => {
+  if(meteor.active||invasion.active||death.active||hunt.active)return
   if (paradise.active || chaos.active) return
   if (adrenaline.active) return
   if (!activeRun() && trip.stage < 0 && !event.active && !report.pending && !rush.active) {
@@ -1292,6 +1476,11 @@ el('assist').onclick = () => {
 }
 el('view').onclick = () => changeView()
 function restart() {
+  if(invasion.active)return aliens.begin()
+  if(hunt.active)return hunters.begin()
+  if(meteor.active)return meteorRun.begin()
+  if(death.active)return escapeRun.begin()
+  if(raid.active)return convoyRun.begin()
   if (activeRun()) return league.launchRun(vault.map)
   if (trip.map || trip.stage >= 0) return launchWorld(trip.map, trip.stage, trip.hard, guide.active)
   clearSeries()
@@ -1311,7 +1500,8 @@ function changeView() {
 }
 let mileCard = false
 function start() {
-  if (paradise.active || adrenaline.active) return
+  if (roof.active || (roof.exit && roof.display>0)) return rooftops()
+  if (meteor.active || invasion.active || hunt.active || death.active || raid.active || lantern.active || skyRun.active || freight.active || stripRun.active || paradise.active || adrenaline.active) return
   if (trip.map || trip.stage >= 0) return
   if (rush.active) return
   if (mileCard && !event.active && !heat.level && !report.pending) {
@@ -1347,7 +1537,8 @@ function launchWorld(
   id: number,
   hard: boolean,
   roam: boolean,
-  start?: { x: number; z: number },
+  start?: { x: number; z: number; yaw?: number; altitude?:number },
+  bridge=false,
 ) {
   menu.close()
   atlas.close()
@@ -1355,7 +1546,7 @@ function launchWorld(
   clearSeries()
   notify('', 0)
   reset(
-    false,
+    bridge,
     247,
     start ?? (roam ? basinEntry : map || id >= 0 ? spawnFor(map) : portStart),
     map,
@@ -1370,7 +1561,7 @@ function launchWorld(
   )
   basinArrival = roam
   arrivalAge = 0
-  hour = weather.id===12 ? (themeFor(map)?.hour ?? [18.5,16,7][map]) : weather.hour
+  hour = weather.id===12 && weather.clock===0 ? (themeFor(map)?.hour ?? [18.5,16,7][map]) : weather.hour
   view = orbit = tilt = 0
   angle = state.yaw
   dragId = -1
@@ -1497,6 +1688,11 @@ el('heistMenu').onclick = () => {
   menu.close()
   market.open()
 }
+el('tunnelMenu').onclick=()=>{
+  if(retireCrew())return
+  menu.close()
+  clubs.open('',true)
+}
 el('empireMenu').onclick = () => {
   if (retireCrew()) return
   menu.close()
@@ -1517,9 +1713,23 @@ function finishReplay() {
   el('hud').hidden = false
   showResult()
 }
+function syncReplayControls() {
+  el('replayAngle').hidden = reduced.matches || !director.enabled
+  el('replayAngle').textContent = 'Camera · ' + replayViews[replayLens.angle]
+  el('replayRate').setAttribute('aria-pressed', String(replayLens.half))
+}
+el('replayAngle').onclick = () => {
+  replayLens.angle = (replayLens.angle + 1) % replayViews.length
+  syncReplayControls()
+}
+el('replayRate').onclick = () => {
+  replayLens.half = !replayLens.half
+  syncReplayControls()
+}
 el('skip').onclick = finishReplay
 el('watch').onclick = () => {
   if (!beginReplay(screens)) return
+  syncReplayControls()
   result.close()
   cockpit.visible = false
   el('hud').hidden = true
@@ -1533,7 +1743,7 @@ function run(id: number) {
   board.close()
   menu.close()
   if (event.active) end()
-  if (paradise.active || chaos.active || adrenaline.active || trip.map || trip.stage >= 0) reset()
+  if (roof.active || roof.exit || paradise.active || chaos.active || adrenaline.active || trip.map || trip.stage >= 0) reset()
   event.mode = id
   panel()
   unpause()
@@ -1597,13 +1807,37 @@ el('actionCam').onclick = () => {
   preferences()
   labels()
 }
+el('bloodEffects').onclick=()=>{
+  pedestrians.setBlood(!pedestrians.bloodEnabled)
+  preferences()
+  labels()
+}
+const bodyDialog = el('bodyChoice') as HTMLDialogElement
+el('carBody').textContent = conceptBody ? 'Car body / Concept' : 'Car body / Classic'
+el('carBody').onclick = () => {
+  el('bodyQuestion').textContent = conceptBody ? 'Switch to Classic?' : 'Switch to Concept?'
+  bodyDialog.showModal()
+}
+el('keepBody').onclick = () => bodyDialog.close()
+el('changeBody').onclick = () => {
+  try {
+    localStorage.setItem(bodyKey, conceptBody ? 'classic' : 'concept')
+  } catch {
+    el('bodyQuestion').textContent = 'Unable to save car choice'
+    return
+  }
+  location.reload()
+}
 el('quality').onclick = () => {
-  quality.level = (quality.level + 1) % 4
+  const next = quality.cinema ? 0 : quality.level + 1
+  quality.cinema = next === 4
+  quality.level = Math.min(3, next)
   preferences()
   resize()
   labels()
 }
 el('time').onclick = () => {
+  if(weather.clock===1)weather.clock=0
   hour = nextHour(hour)
   labels()
 }
@@ -1625,12 +1859,20 @@ const aliases: Record<string, string> = {
   ShiftRight: 'ShiftLeft',
 }
 window.addEventListener('keydown', (e) => {
+  if (lensStudio.active) return
   const code = aliases[e.code] || e.code
   if (
     takeover.hub.open ||
     boss.hub.open ||
     rescue.hub.open ||
     market.hub.open ||
+    driftRun.board.open ||
+    sprint.board.open ||
+    aliens.board.open ||
+    hunters.board.open ||
+    meteorRun.board.open || escapeRun.board.open ||
+    convoyRun.board.open ||
+    clubs.board.open ||
     empire.hub.open ||
     finish90.open ||
     chaosEnd.open ||
@@ -1652,6 +1894,8 @@ window.addEventListener('keydown', (e) => {
   if (replaying()) {
     e.preventDefault()
     if (code === 'Escape' || code === 'Enter') finishReplay()
+    else if (!e.repeat && code === 'KeyC' && !el('replayAngle').hidden) el('replayAngle').click()
+    else if (!e.repeat && code === 'Space') el('replayRate').click()
     return
   }
   if (
@@ -1713,6 +1957,7 @@ window.addEventListener('keydown', (e) => {
     manhunt()
     return
   }
+  if (code === 'KeyJ' && e.shiftKey) return rooftops()
   if (code === 'KeyJ') {
     mirage()
     return
@@ -1721,6 +1966,12 @@ window.addEventListener('keydown', (e) => {
     showChart()
     return
   }
+  if (code === 'KeyI' && !instant.launch.hidden && !report.pending && !atlas.open && (!paused || menu.open)) {
+    if (!paused) pause()
+    instant.open()
+    return
+  }
+  if (code === 'KeyH' && e.shiftKey && !paused) { openStudio(); return }
   if (code === 'KeyH') {
     photo()
     return
@@ -1759,16 +2010,9 @@ window.addEventListener('keydown', (e) => {
   if (code === 'Enter' && !heat.level && !state.folded) start()
 })
 window.addEventListener('keyup', (e) => keys.delete(aliases[e.code] || e.code))
-window.addEventListener('blur', () => visit.clear())
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && replaying()) {
-    finishReplay()
-    return
-  }
-  if (document.hidden && !paused) pause()
-})
 document.querySelectorAll<HTMLElement>('[data-key]').forEach((b) => {
   b.onpointerdown = (e) => {
+    if (life.blocked() || paused) return
     b.setPointerCapture(e.pointerId)
     keys.add(b.dataset.key!)
   }
@@ -1803,7 +2047,7 @@ let policeView = 0,
   survey = 0,
   pulseView = false
 let lastSpeed = 0,
-  lag = 0
+  lag = 0, bend = 0
 function camera(dt: number) {
   const longitudinal = (state.speed - lastSpeed) / Math.max(0.005, dt)
   lastSpeed = state.speed
@@ -1813,6 +2057,33 @@ function camera(dt: number) {
     5,
     dt,
   )
+  if(stripRun.showcase>0){
+    const p=player.root.position
+    const u=reduced.matches?.5:T.MathUtils.smoothstep(3-stripRun.showcase,0,3)
+    player.root.visible=true
+    cockpit.visible=false
+    cam.position.set(3.65-3.1*u,p.y+1.45+u,p.z+5.45)
+    cam.lookAt(0,p.y+1.42,p.z-.55)
+    cam.fov=54
+    cam.updateProjectionMatrix()
+    return
+  }
+  if (stripRun.active && stripRun.countdown>0 && !reduced.matches && view===0) {
+    player.root.visible=true
+    cockpit.visible=false
+    const u=T.MathUtils.smoothstep(3-stripRun.countdown,0,2.85)
+    if(heistDrive.below){
+      const p=player.root.position
+      cam.position.set(-5+5*u,p.y+1.15+1.6*u,p.z+5+2*u)
+      cam.lookAt(-2+2*u,p.y+1,p.z-8*u)
+    }else{
+    cam.position.set(-243.4+4.93*u,.94+1.57*u,949.5+2.5*u)
+    cam.lookAt(-240+1.53*u,.95,944-8*u)
+    }
+    cam.fov=53+9*u
+    cam.updateProjectionMatrix()
+    return
+  }
   if (trainLive() && trainRun.aboard && view === 0) {
     cockpit.visible = false
     player.root.visible = true
@@ -1905,6 +2176,13 @@ function camera(dt: number) {
     view === 1 ? 50 : 8,
     dt,
   )
+  // Lead into the corner along the car's actual turn. Keep manual orbit,
+  // stunts and cockpit views independent of the chase camera.
+  const lead = view === 0 && !reduced.matches && !state.flying && !stunt.duration &&
+    dragId === -1 && !director.strength && Math.abs(orbit)<.03
+  bend = T.MathUtils.damp(bend, lead
+    ? T.MathUtils.clamp(slide.yawRate,-1.3,1.3)*T.MathUtils.smoothstep(state.speed,5,24)
+    : 0, lead ? 5 : 12, dt)
   const still =
     view === 0 &&
     !reduced.matches &&
@@ -1939,18 +2217,20 @@ function camera(dt: number) {
     survey * 1.04 +
     (view === 2 ? Math.sin(elapsed * 0.52) * 2.9 : 0)
   const drop = state.folded ? Math.min(1, Math.max(0, -state.climb / 24)) : 0
+  const flightPhase = roof.duration ? roof.air/roof.duration : stunt.duration ? stunt.elapsed/stunt.duration : 0
   const air =
-    stunt.duration && view === 0 && !reduced.matches && director.enabled
-      ? Math.sin((Math.PI * stunt.elapsed) / stunt.duration)
+    flightPhase && view === 0 && !reduced.matches && director.enabled
+      ? Math.sin(Math.PI * flightPhase)
       : 0
   const flight = state.lift
   const vibration = reduced.matches ? 0 : surface.rumble
   const kick = reduced.matches ? 0 : director.strength * state.shake * 0.35
+  const getaway=raid.active && director.enabled && !reduced.matches && view===0 && dragId===-1 ? raid.shot : 0
   const gravel = vibration * (Math.sin(elapsed * 49) * 0.046 + Math.sin(elapsed * 77) * 0.019)
   const d =
     [
-      6.97 +
-        coastView * 2.3 +
+      (quality.cinema ? 6.7 : 6.97) +
+        getaway * 6 + coastView * 2.3 +
         0.49 * lag +
         marina * 5.8 +
         Math.min(1, Math.abs(state.speed) / 55) * 0.58 +
@@ -1965,7 +2245,7 @@ function camera(dt: number) {
       -1.16,
     ][view] + (view === 1 ? 0 : kick * 7)
   const h = [
-    2.55 + 0.12 * lag + Math.min(1, Math.abs(state.speed) / 55) * 0.53 + survey * 3.1 + policeView * 3.65,
+    (quality.cinema ? 2.25 : 2.55) + 0.12 * lag + Math.min(1, Math.abs(state.speed) / 55) * 0.53 + survey * 3.1 + policeView * 3.65,
     1.09,
     1.5 + Math.cos(elapsed * 0.7) * 0.5,
     4.5,
@@ -1976,7 +2256,7 @@ function camera(dt: number) {
     p.x + d * Math.sin(a),
     p.y +
       h +
-      marina * 7 +
+      getaway * 4 + marina * 7 +
       coastView * 1.45 +
       tilt +
       shake +
@@ -1987,7 +2267,7 @@ function camera(dt: number) {
     p.z + d * Math.cos(a),
   )
   look.set(
-    p.x - 4 * Math.sin(a),
+    p.x - 4 * Math.sin(a) - (lead ? .93 * bend * Math.cos(a) : 0),
     p.y +
       survey * (4.6 + surface.rumble * 3.2) +
       (view === 4
@@ -1996,10 +2276,10 @@ function camera(dt: number) {
           ? 0.91
           : view === 3
             ? 1.3
-            : 1.02 + flight * 0.32) +
+            : (quality.cinema && view === 0 ? 1.88 - .54 * flight : 1.02) + flight * 0.32) +
       state.climb * 0.034 -
       drop * 2.8,
-    p.z - 4 * Math.cos(a),
+    p.z - 4 * Math.cos(a) + (lead ? .93 * bend * Math.sin(a) : 0),
   )
   if (!trip.map && !state.flying && onRidge(p.x, p.z)) {
     const ground = ridge(p.z).y
@@ -2030,6 +2310,11 @@ function camera(dt: number) {
       look.lerp(vista.set(-132, 9, 335), amount)
     }
   }
+  if(invasion.active && view===0){
+    // Keep the roof of the carrier in view and the car in the lower third.
+    cam.position.y-=2.8
+    look.y+=1.65
+  }
   cam.lookAt(look)
   cam.rotateZ(
     director.side * director.strength * 0.067 +
@@ -2040,8 +2325,8 @@ function camera(dt: number) {
   )
   cam.fov = T.MathUtils.damp(
     cam.fov,
-    (view === 0 ? 51 + flight * 6 : 58) +
-      coastView * 9 +
+    (view === 0 ? (quality.cinema ? 57.5 : 51) + flight * 6 : 58) +
+      getaway * 5 + coastView * 9 +
       air * 6 +
       (view === 0 ? policeView * 6 : 0) +
       6.2 * T.MathUtils.smoothstep(Math.abs(state.speed), 4, 69) +
@@ -2054,17 +2339,53 @@ function camera(dt: number) {
   cam.updateProjectionMatrix()
   player.root.visible = view !== 1
   cockpit.visible = view === 1
-  wheel.rotation.z = state.steer
-  if (view === 1) instruments(state.speed, state.fuel, state.damage, state.boost)
+  // Keep the driver’s knuckles outside the speed readout at full lock.
+  wheel.rotation.z = state.steer * 0.64
+  if (view === 1) {
+    let flatMask=0
+    for(let i=0;i<player.wheels.length;i++)
+      if(player.wheels[i].userData.flat) flatMask|=1<<i
+    instruments(state.speed,state.fuel,state.damage,state.boost,state.flying,
+      blackoutLive() || outbreakLive() ? 0 : hour,climate.precipitation.value,flatMask)
+  }
 }
 const present = cadence(30),
   fastFrames = cadence(60)
 let shotWasVisible = false
 let last = 0
+// Optional local benchmark hook. Sample only the normal driving pass, never menus or replay.
+const driveProbe = (window as Window & {
+  __driveProbe?: (r: typeof renderer, camera: typeof cam) =>
+    (x: number, z: number, level: number) => void
+}).__driveProbe?.(renderer, cam)
 const meter = frameRate()
+const life = watchGame({
+  canvas: renderer.domElement,
+  paused: () => paused,
+  audio: () => audio,
+  release() {
+    visit.clear()
+    keys.clear()
+    dragId = -1
+  },
+  resetTime() {
+    last = performance.now()
+    meter(0)
+  },
+  restored() {
+    resetProbe()
+    resize()
+  },
+})
 function frame(now: number) {
   requestAnimationFrame(frame)
-  if (paused || document.hidden) {
+  if (lensStudio.active && !life.blocked()) {
+    meter(0)
+    last=now
+    lensStudio.frame()
+    return
+  }
+  if (paused || life.blocked()) {
     meter(0)
     last = now
     return
@@ -2083,8 +2404,7 @@ function frame(now: number) {
     const done = arenaFrame(delta, view, chaosEnd)
     if (audio && !muted) {
       const now = audio.currentTime
-      engine.frequency.setTargetAtTime(29 + Math.abs(truck.v) * 3, now, 0.06)
-      osc.frequency.setTargetAtTime(50 + Math.abs(truck.v) * 4, now, 0.06)
+      motor.other(29 + Math.abs(truck.v) * 3,50 + Math.abs(truck.v) * 4)
       rumble.gain.value = truck.air ? 0 : 0.22
       scrub.gain.value = squeal.gain.value = 0
       thump.gain.setTargetAtTime(truck.shock * 2.7, now, 0.035)
@@ -2116,7 +2436,7 @@ function frame(now: number) {
     const r = playReplay(delta, screens, reduced.matches || !director.enabled)
     el('replaySpeed').textContent = (r.hit ? track.kmh : Math.round(Math.abs(r.speed) * 3.6)) + ' KM/H'
     if (audio && !muted)
-      engine.frequency.setTargetAtTime(35 + Math.abs(r.speed) * 1.5, audio.currentTime, 0.05)
+      motor.other(35 + Math.abs(r.speed) * 1.5,56+Math.abs(r.speed)*2.3)
     render(r.dt, hour, climate.precipitation.value > 0.05, r.boost, false, false)
     if (r.finished) finishReplay()
     return
@@ -2130,13 +2450,53 @@ function frame(now: number) {
     shotWasVisible = director.strength > 0
   }
   elapsed += dt
-  hour = (hour + dt * 0.015) % 24
+  // Preserve scripted times and the atmosphere of non-Earth worlds.
+  const timed=stripRun.active||!heat.free||rush.active||event.active||track.active||trip.stage>=0||chaos.active||paradise.active||outbreakLive()
+  const scripted=timed||hunt.active||meteor.active||raid.active||death.active||invasion.active||skyRun.active||lantern.active||freight.active||roof.active
+  hour=advanceHour(hour,dt,scripted||!compatible(trip.map)?0:weather.clock)
   const { x, y, z } = player.root.position
   const localHour = blackoutLive() || outbreakLive() ? 0 : hour
   air.interior=view===1;air.speedMS=Math.abs(state.speed)
-  tickWeather(dt,localHour,!trip.map && (y<7&&covered(x,z)),trip.map,!heat.free||rush.active||event.active||track.active||trip.stage>=0||chaos.active||paradise.active||outbreakLive())
+  tickWeather(dt,localHour,!trip.map && (y<7&&covered(x,z)),trip.map,timed)
   const rain = climate.precipitation.value > 0.05
   drive(dt)
+  if(aliens.update(dt,event.active||rush.active||sinking.active))return
+  if(hunters.update(dt,event.active||rush.active||sinking.active))return
+  if(meteorRun.update(dt,event.active||rush.active))return
+  if(escapeRun.update(dt,event.active||rush.active))return
+  if(convoyRun.update(dt,event.active||rush.active||sinking.active))return
+  if(ridgeAlert.pending){ridgeAlert.pending=false;notify('Rockfall ahead · Slow down',3)}
+  if(freight.active){
+    const message=reportFreight(player.root.position,state.flying || state.damage>=100 || rush.active || event.active || sinking.active)
+    if(message)notify(message,4)
+  }
+  if(driftRun.update(dt,player.root.position,state.flying||state.damage>=100||heat.level>0||event.active||rush.active))return
+  if(sprint.update(dt,!state.flying||state.folded||state.damage>=100||event.active||rush.active))return
+  if (clubs.update(dt,state.speed,state.flying || state.damage>=100 || heat.level>0 || event.active || rush.active)) return
+  streetLeague.tick(dt,player.root.position,state.speed,
+    state.flying || state.damage>=100 || sinking.active || !!trip.map || trip.stage>=0 ||
+    !heat.free || rush.active || event.active || track.active || outbreakLive() || !!heat.mission)
+  if (relay.index >= 0) {
+    const result = relayStep(dt, player.root.position, state.flying,
+      !!trip.map || trip.stage >= 0 || outbreakLive() || !heat.free || rush.active ||
+      event.active || track.active || sinking.active || state.damage >= 100 || !!heat.mission)
+    if (relay.index < 0) ghost.district.hide()
+    else ghost.district.tick(relay.elapsed, state.flying && !state.folded)
+    if (result) {
+      const split = result.boost || result.time !== undefined ? ghost.district.split(relay.elapsed) : ''
+      if (result.boost) state.fuel = 100
+      if (result.time !== undefined) {
+        const best = garage.districtBest
+        const { record, payout } = relayReward(best, result.time)
+        if (record) {
+          garage.districtBest = result.time
+          ghost.district.save(result.time)
+        }
+        earn(payout)
+        notify(result.time.toFixed(1) + 's · ' + split + (record ? ' · Best' : '') + ' · +' + payout + ' CR', 5)
+      } else notify(split ? split + ' · ' + result.message : result.message, 3)
+    }
+  }
   if (paradiseFrame(dt)) return
   if (
     !outbreakLive() &&
@@ -2148,7 +2508,7 @@ function frame(now: number) {
     !sinking.active
   ) {
     const car = player.root.position
-    const reached = guideCar(car, state.yaw, state.flying, dt)
+    const reached = guideCar(car, state.yaw, state.flying, dt, relay.index < 0 && !streetLeague.active)
     if (reached) notify('Arrived · ' + reached)
     const b = crossGate(car.x, car.y, car.z, state.speed, dt)
     if (b) {
@@ -2169,7 +2529,17 @@ function frame(now: number) {
         3,
       )
     }
-    const completed = route.visit(player.root.position, state.flying, state.speed)
+    if(!state.flying && car.y<1 && !heat.level && !heat.mission && !stripRun.active && Math.abs(state.speed)<.85){
+      const bay=bayAt(car.x,car.z)
+      if(bay && !(garage.nightBays&bay)){
+        garage.nightBays|=bay
+        state.fuel=100
+        if(bay===2){earn(60);notify('Shift 88 found · +60 CR · Boost refilled',3)}
+        else earn(0)
+      }
+    }
+    const completed = route.visit(player.root.position, state.flying, state.speed, dt,
+      centralLight(false)==='green', !heat.level && !heat.mission && !stunt.duration)
     if (completed >= 0 && !(garage.cityJobs & (1 << completed))) {
       const job = cityJobs.find((j) => j.district === completed)!
       garage.cityJobs |= 1 << completed
@@ -2239,6 +2609,7 @@ function frame(now: number) {
       !heat.level &&
       Math.abs(state.speed) < 1)
   )
+  const roofCard=roof.active || (roof.exit && roof.display>0)
   const onMile =
     !trip.map &&
     trip.stage < 0 &&
@@ -2249,24 +2620,30 @@ function frame(now: number) {
     Math.abs(x - avenue) < 13 &&
     z >= 340 &&
     z <= 1750
-  if (onMile) {
+  if (roofCard) {
+    el('type').textContent=roof.index+' / 2  ·  '+roof.total+' CR'
+    el('name').textContent='Skyline Relay'
+    el('desc').textContent=mobile?'Tap to retry':'Enter to retry'
+  } else if (onMile) {
     el('type').textContent =
       (stunt.time > 0 ? stunt.time.toFixed(1) + ' S' : 'STUNTS') + '  /  ' + stunt.chain + ' OF 4'
     el('name').textContent = 'Mirage Mile'
     el('desc').textContent = mobile ? 'Tap to retry' : 'Enter to retry'
   } else if (mileCard && !event.active) panel()
-  mileCard = onMile
-  const tip =
+  mileCard = onMile || roofCard
+  const tip = roofCard ? roofHint(z) :
     !paradise.escort && !gps.goal && !trip.map && heat.free && !state.flying
       ? trickLabel(x, z, state.speed)
       : ''
   if (el('trick').textContent !== tip) el('trick').textContent = tip
   camera(dt)
-  trails(dt, !trip.map && !sinking.active && climate.wetness.value > 0.36, cam)
+  trails(dt, !sinking.active && climate.wetness.value > 0.36, cam, trip.map)
   if (audio && !muted) {
-    scrub.gain.setTargetAtTime(slide.intensity * 2.6 + basin.dust * 1.84, audio.currentTime, 0.06)
+    const slip=Math.max(slide.intensity,burnout.spin)
+    tyreBand.frequency.setTargetAtTime(1050+480*slip+90*Math.sin(elapsed*17),audio.currentTime,.025)
+    scrub.gain.setTargetAtTime(slip * 2.6 + basin.dust * 1.84 + (!state.flying && !trip.map ? climate.wetness.value * Math.min(.47, Math.abs(state.speed)*.012) * (air.interior ? .42 : 1) : 0), audio.currentTime, 0.06)
     squeal.gain.setTargetAtTime(
-      slide.intensity ** 2 * (2.4 - climate.wetness.value),
+      slip ** 2 * (3.7 - climate.wetness.value) * (air.interior?.55:1),
       audio.currentTime,
       0.045,
     )
@@ -2290,21 +2667,33 @@ function frame(now: number) {
       0.04,
     )
     policeGain.gain.setTargetAtTime(range * (heat.seen ? 0.48 : 0.16), audio.currentTime, 0.15)
-    const hz =
-      (39 + Math.min(130, Math.abs(state.speed) * 3.5) + (Math.abs(state.speed * 3.6) % 48)) *
-      (0.57 + 0.43 * director.rate)
-    engine.frequency.setTargetAtTime(
-      sinking.active || state.damage >= 100 ? 12 : hz + state.damage * 0.12 * Math.sin(elapsed * 20),
-      audio.currentTime,
-      0.07,
-    )
-    osc.frequency.setTargetAtTime(
-      sinking.active ? 10 : hz * (state.boost ? 3 : 1.51),
-      audio.currentTime,
-      0.05,
-    )
+    const off=sinking.active || state.damage>=100
+    if(state.flying&&!off){
+      const hz=(45+Math.min(150,Math.abs(state.speed)*2))*(.57+.43*director.rate)
+      motor.other(hz,hz*(state.boost?3:1.51))
+    }else motor.update({
+      ...drivetrain(Math.abs(state.speed)*3.6,state.speed<0,false,burnout.spin),
+      car:currentCar(),speed:state.speed,gas:keys.has(state.speed<-.5?'KeyS':'KeyW')||state.boost,
+      boost:state.boost,spin:burnout.spin,interior:air.interior,
+      tunnel:!trip.map&&y<7&&covered(x,z),damage:state.damage,
+      rate:director.rate,session:driveSession,off
+    })
   }
   surface.shock = 0
+  if(heat.blast){
+    if(audio&&!muted){
+      const now=audio.currentTime, thump=audio.createOscillator(), envelope=audio.createGain()
+      thump.frequency.setValueAtTime(114,now)
+      thump.frequency.exponentialRampToValueAtTime(33,now+.24)
+      envelope.gain.setValueAtTime(.001,now)
+      envelope.gain.exponentialRampToValueAtTime(Math.max(.001,.44*heat.blast),now+.014)
+      envelope.gain.exponentialRampToValueAtTime(.001,now+.65)
+      thump.connect(envelope).connect(volume)
+      thump.start(now)
+      thump.stop(now+.68)
+    }
+    heat.blast=0
+  }
   if (state.impact || heat.noise) {
     if (state.impact && !report.pending)
       notify(
@@ -2342,7 +2731,14 @@ function frame(now: number) {
     impactSite.shattered = false
     state.impact = 0
   }
-  render(dt, localHour, rain, state.boost, keys.has('KeyS'), view === 1)
+  render(dt, localHour, rain, state.boost, keys.has('KeyS'), view === 1, state.speed)
+  instant.capture(Math.min(150,interval),state.speed,driveSession,
+    heat.free && !track.active && !event.active && !rush.active && trip.stage<0 && !report.pending)
+  driveProbe?.(player.root.position.x, player.root.position.z, quality.level)
+  // In cockpit view the dashboard already shows speed, nitro and damage.
+  el('hud').classList.toggle('dashInUse',cockpit.visible && quality.level>0 && cam.aspect>=1.3)
+  el('hud').classList.toggle('cinema',quality.cinema && !trip.map)
+  el('performance').hidden = !quality.cinema
   meter(now)
   hud(localHour)
   outbreakHud()
@@ -2364,16 +2760,28 @@ function frame(now: number) {
     if (!heat.capture && !heat.seen && !heat.warning) el('pursuit').textContent = 'Patrols searching'
     if (!heat.capture && !heat.seen) el('dispatch').textContent = 'RADAR CLEAR'
   }
+  const jobId = route.guide.district
+  const job = jobId >= 0 && !(garage.cityJobs & (1 << jobId)) ? cityJobs[jobId] : undefined
   el('cityNav').hidden =
-    !gps.goal || !!trip.map || sinking.active || event.active || rush.active || track.active || !heat.free
+    (!gps.goal && !job && !streetLeague.escape.prize) || !!trip.map || sinking.active || event.active || rush.active || track.active || !heat.free
   el('hud').classList.toggle('navigating', !el('cityNav').hidden)
-  if (gps.goal) {
-    el('turnHint').textContent = gps.turn
+  if (streetLeague.escape.prize) {
+    el('turnHint').textContent = 'Lose police · '+streetLeague.escape.seconds+'s'
+    el('nextPlace').textContent = '+'+streetLeague.escape.prize+' CR · Stay grounded'
+  } else if (gps.goal) {
+    const racing = relay.index >= 0
+    el('turnHint').textContent = racing
+      ? (relay.index + 1) + '/' + totalGates + ' · ' + Math.ceil(relay.left) + 's · ' +
+        (gps.goal.air && gps.remaining < 70 ? 'Fly 68–108 m' : state.flying && !gps.goal.air ? 'Land' : gps.turn)
+      : streetLeague.active ? streetLeague.status + ' · ' + gps.turn : gps.turn
     el('nextPlace').textContent = gps.goal.name + ' · ' + gps.remaining + ' m'
+  } else if (job) {
+    el('turnHint').textContent = job.name
+    el('nextPlace').textContent = route.guide.text
   }
   visit.nearby(
     player.root.position,
-    !trip.map &&
+    !meteor.active && !invasion.active && !hunt.active && !death.active && !raid.active && !lantern.active && !freight.active && !stripRun.active && !trip.map &&
       trip.stage < 0 &&
       heat.free &&
       !heat.level &&
@@ -2415,19 +2823,32 @@ if (mobile && !matchMedia('(any-pointer: coarse)').matches) {
     }
   }
 }
-init()
-  .then(prepareMobile)
-  .then(() => {
+const carReady = conceptBody
+  ? installCar(player, !mobile && quality.level >= 2)
+      .then(rebindCar)
+      .catch((error) => {
+        console.error('Vehicle import failed', error)
+        el('carBody').textContent = 'Car body / Classic (fallback)'
+      })
+  : Promise.resolve()
+prepareDistricts()
+  .then(init)
+  .then(async () => {
+    stage(4, 'Streaming city blocks')
+    await carReady
+    await prepareFirstView()
+  })
+  .then(async () => {
     sound()
     if (new URLSearchParams(location.search).get('event') === 'disaster') el('disaster90').click()
     angle = state.yaw
     last = performance.now()
     frame(last)
+    stage(8, 'Opening garage')
+    await yieldStartup()
     el('load').remove()
     if (!location.search.includes('event=disaster') && !paused && !document.querySelector('dialog[open]'))
       pause()
+    life.ready()
   })
-  .catch((err) => {
-    console.error(err)
-    el('load').textContent = 'Unable to load physics. Reload to retry.'
-  })
+  .catch(startupError)

@@ -238,8 +238,19 @@ export const cars = [
     cooldown: 23,
     detail: 'Jam patrols and surge for 4s. Win Midnight Grid and enter The Last Lift.',
   },
+  {
+    name: 'Akari RS', type: 'Midnight champion', cost: 0, power: 'Redline',
+    color: '#a61935', accent: '#ffbd59', accel: 1.29, turn: 1.13, armor: .96,
+    duration: 3, cooldown: 16,
+    detail: 'Win all three Akari midnight races. Redline delivers three seconds of thrust and extra grip.',
+  },
 ]
 export const garage = {
+  tunnelTimes:[0,0,0],
+  vault46:false,
+  midnightTimes: [0,0,0],
+  heldCar: 0,
+  heldBy: 0,
   crewTimes: Array<number>(worldCount).fill(0),
   worlds: [0],
   overtimeWins: 0,
@@ -266,6 +277,13 @@ export const garage = {
   chaosWins: 0,
   chaosBest: 0,
   discoveries: 0,
+  nightBays: 0,
+  lanternBest:[0,0],
+  sprintTime:0,
+  stripTimes: [0,0],
+  marinaBest: 0,
+  streetTimes: [0,0,0],
+  districtBest: 0,
   cityJobs: 0,
   visits: 0,
   cityStamps: 0,
@@ -338,6 +356,19 @@ try {
     garage.chaosBest = Math.min(180, data.chaosBest)
   if (Number.isInteger(data.cityStamps)) garage.cityStamps = data.cityStamps & stampMask
   if (Number.isInteger(data.visits)) garage.visits = data.visits & 255
+  if (Number.isFinite(data.marinaBest) && data.marinaBest > 0) garage.marinaBest=data.marinaBest
+  for(let i=0;i<2;i++)if(Number.isSafeInteger(data.lanternBest?.[i])&&data.lanternBest[i]>0)garage.lanternBest[i]=data.lanternBest[i]
+  if(Number.isFinite(data.sprintTime)&&data.sprintTime>0&&data.sprintTime<=29)garage.sprintTime=data.sprintTime
+  if(Number.isInteger(data.nightBays)) garage.nightBays=data.nightBays&3
+  for(let i=0;i<2;i++) if(Number.isFinite(data.stripTimes?.[i])&&data.stripTimes[i]>0) garage.stripTimes[i]=data.stripTimes[i]
+  if (Array.isArray(data.streetTimes)) {
+    for (let i=0;i<3;i++) {
+      const t=data.streetTimes[i]
+      if (!Number.isFinite(t) || t<=0) break
+      garage.streetTimes[i]=t
+    }
+  }
+  if (Number.isFinite(data.districtBest) && data.districtBest > 0) garage.districtBest = data.districtBest
   if (Number.isInteger(data.cityJobs)) garage.cityJobs = data.cityJobs & 255
   if (Array.isArray(data.vaultTimes))
     garage.vaultTimes = garage.vaultTimes.map((_, i) => {
@@ -366,6 +397,19 @@ try {
   if (Number.isSafeInteger(data.credits) && data.credits >= 0) garage.credits = data.credits
   if (Array.isArray(data.owned))
     garage.owned = cars.map((_, i) => i).filter((i) => i === 0 || data.owned.includes(i))
+  garage.midnightTimes.forEach((_,i)=>{
+    const tunnel=data.tunnelTimes?.[i]
+    if(Number.isFinite(tunnel)&&tunnel>0)garage.tunnelTimes[i]=tunnel
+    const t=data.midnightTimes?.[i]
+    if (Number.isFinite(t) && t>0) garage.midnightTimes[i]=t
+  })
+  garage.vault46=data.vault46===true
+  if (Number.isInteger(data.heldCar) && data.heldCar>0 && data.heldCar<12 &&
+      !garage.owned.includes(data.heldCar) && Number.isInteger(data.heldBy) &&
+      data.heldBy>=0 && data.heldBy<6) {
+    garage.heldCar=data.heldCar
+    garage.heldBy=data.heldBy
+  }
   if (garage.owned.includes(data.selected)) garage.selected = data.selected
   for (let i = 0; i < 3; i++) {
     const best = data.highs?.[i],
@@ -391,7 +435,7 @@ export function buy(i: number) {
 }
 
 export function equip(i: number) {
-  if (!Number.isInteger(i) || !cars[i]) return false
+  if (!Number.isInteger(i) || !cars[i] || (i>0 && i===garage.heldCar)) return false
   if (i >= 12 && !garage.owned.includes(i)) return false
   const cost = garage.owned.includes(i) ? 0 : cars[i].cost
   if (garage.credits < cost) return false

@@ -463,3 +463,49 @@
     width: 78px;
   }
 }
+
+#hud.dashInUse #gauge,
+#hud.dashInUse #health {
+  visibility: hidden;
+}
+
+#revs, #revArc { display:none }
+#hud #performance {
+ position:absolute;top:calc(var(--bar) + 55px);right:var(--side);
+ font:600 12px Barlow;letter-spacing:.08em;color:#d2eae8;
+ background:#0c151bc2;border-radius:5px;pointer-events:none;
+}
+#hud #performance:not(:empty){ padding:5px 9px }
+@property --sweep { syntax:'<angle>'; initial-value:0deg; inherits:false }
+@media (min-width:1100px) and (min-height:640px) and (pointer:fine) {
+ #hud.cinema #enterVenue {left:var(--side);bottom:28vh;transform:none}
+ #hud.cinema footer {
+   left:var(--side);bottom:5vh;transform:none;grid-template-columns:auto 1fr auto 1fr;
+   gap:5px 8px;align-items:center;text-align:left;padding:9px;
+   background:#09141ab8;border-radius:8px;font-size:11px;
+ }
+ #hud.cinema footer:not([hidden]) {display:grid}
+ #hud.cinema footer kbd {margin:0;text-align:center}
+ #hud.cinema #map {aspect-ratio:1;border-radius:50%;top:var(--bar);left:var(--side);width:108px;bottom:auto}
+ #hud.cinema #radar {transform:none}
+ #hud.cinema header {left:calc(var(--side) + 121px)}
+ #hud.cinema :is(#mission,#wanted) {left:calc(var(--side) + 121px)}
+ #hud.cinema #gauge {
+  top:auto;bottom:7vh;right:var(--side);left:auto;transform:none;
+  width:171px;height:171px;border-radius:50%;background:radial-gradient(#07131ede,#07131eb5 68%,#cceaff70 69%,transparent 70%);
+ }
+ #hud.cinema #pulse {bottom:calc(7vh + 184px);top:auto}
+ #hud.cinema #speed {top:49px;left:0;width:100%;font:italic 800 47px/1 Barlow;text-align:center}
+ #hud.cinema #units {top:98px;left:0;width:100%;text-align:center}
+ #hud.cinema #gear {display:inline-block;margin-right:5px}
+ #hud.cinema #revs {display:block;position:absolute;top:31px;width:100%;font:600 11px Barlow;text-align:center}
+ #hud.cinema #revArc {
+  display:block;position:absolute;inset:5px;border-radius:50%;transform:rotate(-132deg);
+  background:conic-gradient(transparent var(--sweep),#192932df 0deg 264deg,transparent 264deg),
+    conic-gradient(#7cdefb,#e8f6ff 195deg,#ff504d 225deg 264deg,transparent 264deg);
+  mask:radial-gradient(transparent 62%,black 63%);transition:--sweep .12s linear
+ }
+ #hud.cinema #pace {display:none}
+ #hud.cinema #boost {top:124px;left:45px;width:81px}
+ #hud.cinema #health {top:auto;bottom:calc(7vh + 16px);left:auto;right:calc(var(--side) + 50px)}
+}

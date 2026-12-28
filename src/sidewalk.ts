@@ -21,6 +21,15 @@ export function walker() {
     hop: 0,
     flinch: 0,
     cooldown: 0,
+    impactX: 0,
+    impactZ: 0,
+    force: 0,
+    side: 0,
+    landing: 0,
+    grounded: false,
+    landed: false,
+    injury: 0,
+    stainTime: 0,
   }
 }
 type Walker = ReturnType<typeof walker>
@@ -85,7 +94,10 @@ export function react(
   walk: number,
   height: number,
 ) {
+  w.landed = false
   w.cooldown = Math.max(0, w.cooldown - dt)
+  w.stainTime = Math.max(0, w.stainTime - dt)
+  if (!w.stainTime) w.injury = 0
   let strike = 0
   if (!Number.isFinite(w.elapsed)) {
     w.x = horizontal ? street + w.along : walk + w.across
@@ -115,7 +127,13 @@ export function react(
         strike = car.speed
         w.speed = strike
         w.elapsed = 0
-        w.cooldown = strike > 8 ? 4.6 : 2.5
+        w.impactX = w.x
+        w.impactZ = w.z
+        w.side = M.clamp(cross / 1.3, -1, 1)
+        w.force = M.smoothstep(strike, 5.5, 27) * (1 - 0.48 * Math.abs(w.side))
+        w.grounded = false
+        w.landing = Math.max(0.39, Math.min(3.15, strike * 0.091) / 4.905)
+        w.cooldown = strike > 8 ? 4.6 + w.force * 1.6 : 2.5
         const side = (Math.sign(cross) || 1) * Math.min(3.5, 1.2 + strike * 0.08)
         const carry = Math.min(8.6, strike * 0.34)
         w.vx = fx * carry + fz * side
@@ -138,12 +156,23 @@ export function react(
   }
   const t = (w.elapsed += dt)
   const heavy = w.speed > 8
-  const duration = heavy ? 2.85 : 1.04
+  const duration = heavy ? 2.85 + w.force * 2.3 : 1.04
+  if (heavy && !w.grounded && t >= w.landing) {
+    w.landed = true
+    w.grounded = true
+  }
   const progress = M.smoothstep(t, 0, heavy ? 0.39 : 0.18)
-  const rise = M.smoothstep(t, heavy ? 1.65 : 0.48, duration)
-  const decay = Math.exp(-dt * (heavy ? (t < 0.54 ? 1.65 : 7.4) : 5))
-  w.x += w.vx * dt
-  w.z += w.vz * dt
+  const rise = M.smoothstep(t, heavy ? duration - 1.2 : 0.48, duration)
+  // Split the landing frame at contact so different tick rates integrate
+  // the same launch and slide, even when a tick straddles both phases.
+  const airTime = heavy ? M.clamp(w.landing - t + dt, 0, dt) : 0
+  const airDrag = Math.exp(-airTime * 1.65)
+  const friction = heavy ? 7.4 : 5
+  const floorDrag = Math.exp(-(dt - airTime) * friction)
+  const travel = (1 - airDrag) / 1.65 + (airDrag * (1 - floorDrag)) / friction
+  const decay = airDrag * floorDrag
+  w.x += w.vx * travel
+  w.z += w.vz * travel
   w.vx *= decay
   w.vz *= decay
   // Keep the centre of the body outside the shop's solid rear wall.
@@ -152,6 +181,10 @@ export function react(
   else w.x = w.road + reach
   const lift = Math.min(3.15, w.speed * 0.091)
   w.hop = heavy ? Math.max(0, t * (lift - 4.905 * t)) : 0
+  if (w.grounded) {
+    const bounce = t - w.landing
+    w.hop += w.force * Math.max(0, bounce * (1.21 - 4.905 * bounce))
+  }
   w.fallen = progress * (1 - rise) * (heavy ? 1 : 0.31)
   w.flinch = Math.min(1, t * 14) * (1 - rise)
   w.across = (horizontal ? w.z : w.x) - walk

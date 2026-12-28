@@ -5,8 +5,9 @@ import { climate } from './climate'
 import { at, span, nearest } from './geography'
 import { earn } from './garage'
 import * as T from 'three'
-import { scene, player } from './scene'
+import { scene, player, worldTime } from './scene'
 import { car, basic } from './car'
+import { setGoal } from './city-gps'
 
 import {
   steering,
@@ -101,7 +102,7 @@ function win(message: string, score: number) {
   Object.assign(report, { won: true, score, reward, best: better, unlock })
 }
 const trap = [2.55, -743]
-export const event = { active: false, mode: 7, gate: 0, time: 0, police: 0, ai: 0 }
+export const event = { active: false, mode: 7, gate: 0, time: 0, police: 0, ai: 0, departure: 0 }
 const rival = car('#793aff').root
 export const opponent = () => rival
 const start = new T.Vector3()
@@ -126,7 +127,8 @@ export function notify(message: string, duration = 2) {
   el('notice').textContent = message
   remaining = duration
 }
-const platforms = [-74, -394, -714],
+const taxiRank = [14, 57] as const,
+  skyRailEntrance = [-337, -338] as const,
   zone = 16
 const stopZone = new T.Group()
 const boundary = basic('#59fff3')
@@ -143,7 +145,7 @@ let dwell = 0,
 export function goal() {
   if (event.mode === 7) return [labX, panes[track.broken] ?? labZ]
   if (event.mode === 8) return skybreak[event.gate]
-  if (event.mode === 6) return [2.55, platforms[event.gate]]
+  if (event.mode === 6) return event.gate === 0 ? taxiRank : skyRailEntrance
   if (event.mode === 5) {
     const stop = delivery[event.gate]
     const p = at(stop.s, 2.1)
@@ -156,6 +158,7 @@ export function goal() {
   return event.mode === 3 ? skyRoute[event.gate] : event.mode === 1 ? trap : route[event.gate]
 }
 export function end(message = '') {
+  const wasLastExpress = event.mode === 6
   const finished = event.active && !!message && message !== 'Event canceled'
   Object.assign(report, {
     pending: finished,
@@ -177,10 +180,12 @@ export function end(message = '') {
   state.pickupDistance = Infinity
   dwell = 0
   approaching = false
+  event.departure = 0
   state.guide = 0
   steering.reserveLane = steering.circuit = steering.baySprint = false
   heat.free = !finished
   event.active = false
+  if (wasLastExpress) setGoal(null)
   if (heat.mission) resetPolice()
   rival.visible = marker.visible = false
   if (message) notify(message, 4)
@@ -206,6 +211,15 @@ export function toggle() {
   steering.circuit = event.mode === 0
   steering.baySprint = event.mode === 4
   stopZone.visible = event.mode === 6
+  if (event.mode === 6) {
+    const phase = ((worldTime.value % 20) + 20) % 20
+    let delay = (11 - phase + 20) % 20
+    while (delay < 42) delay += 20
+    event.departure = worldTime.value + delay
+    stopZone.position.set(taxiRank[0], 0, taxiRank[1])
+    stopZone.rotation.y = 0
+    setGoal({ x: taxiRank[0], z: taxiRank[1], name: 'Kasumi Taxi Rank' })
+  }
   Object.assign(event, { active: true, gate: 0, time: 0, ai: 0, police: 0 })
   rival.visible = event.mode === 0
   if (event.mode === 2) heat.mission = 1
@@ -226,7 +240,7 @@ export function toggle() {
       'Fly through six gates  /  60 s',
       'Beat the tide  /  95 seconds',
       'Pick up the parcel on the bridge',
-      'Stop in all three cyan zones  /  55 s',
+      'Pick up the passenger  /  reach SkyRail before the express leaves',
       'Shatter 3 gates   /   Hit the tower at 190+ km/h',
       'Launch at 150+ km/h   /   50 seconds',
     ][event.mode],
@@ -316,48 +330,48 @@ export function update(dt: number) {
     return
   }
   if (e.mode === 6) {
-    if (e.time >= 55) {
-      end('Train departed  /  Retry')
+    if (worldTime.value >= e.departure) {
+      end('Last express departed  /  Retry')
       return
     }
-    const station = platforms[e.gate],
-      remaining = z - station
-    marker.position.set(0, 0, station - zone)
+    const [targetX, targetZ] = goal()
+    const remaining = Math.hypot(targetX - x, targetZ - z)
+    marker.position.set(targetX, 0, targetZ)
     marker.rotation.y = 0
-    stopZone.position.z = station
-    const inside = Math.abs(remaining) <= zone && Math.abs(x) <= 9.7
+    stopZone.position.set(targetX, 0, targetZ)
+    const inside = remaining <= (e.gate === 0 ? 8.4 : 10.5)
     state.stopAssist = inside
     const speed = Math.abs(state.speed)
     const stopping = brakingDistance(speed) + speed * 0.14
-    if (!keys.has('KeyS') || Math.abs(x) > 9.7 || remaining < -zone) approaching = false
-    else if (remaining < stopping + zone && remaining >= -zone) approaching = true
+    approaching = !inside && remaining < stopping + (e.gate === 0 ? 19 : 24) && keys.has('KeyS')
     state.pickupDistance = approaching ? remaining : Infinity
     const action = inside
       ? 'Hold brake'
-      : Math.abs(x) > 10
-        ? 'Return to avenue'
-        : remaining < 0
-          ? 'Reverse'
-          : approaching && speed > 2
-            ? 'Keep braking'
-            : remaining < stopping
-              ? 'Brake now'
-              : 'Go'
+      : approaching && speed > 2
+        ? 'Keep braking'
+        : remaining < stopping + 5
+          ? 'Brake now'
+          : 'Go'
     if (inside && speed < 1.2) dwell += dt
     else dwell = 0
-    boundary.color.set(inside ? '#b5ff4f' : '#59fff3')
+    boundary.color.set(inside && speed < 1.2 ? '#b5ff4f' : '#59fff3')
+    const untilDeparture = Math.ceil(e.departure - worldTime.value)
     el('desc').textContent =
-      action + ' · ' + Math.round(Math.abs(remaining)) + ' m · ' + Math.ceil(55 - e.time) + 's'
-    el('type').textContent = 'STATION ' + (e.gate + 1) + ' / 3'
+      (e.gate === 0 ? 'PICK UP' : 'SKYRAIL') + ' · ' + action + ' · ' + Math.round(remaining) + ' m · EXPRESS ' + untilDeparture + 's'
+    el('type').textContent = e.gate === 0 ? 'LAST EXPRESS  ·  PICKUP' : 'LAST EXPRESS  ·  TRANSFER'
     el('mission').classList.toggle('warning', action === 'Brake now' || action === 'Keep braking')
-    if (dwell > 0.38) {
+    if (dwell > 0.56) {
       dwell = 0
       state.stopAssist = false
       state.pickupDistance = Infinity
       approaching = false
       state.fuel = 100
-      if (++e.gate === platforms.length) win('All aboard  /  ' + e.time.toFixed(1) + ' s', e.time)
-      else notify('Pickup complete  /  Go', 1.6)
+      if (e.gate === 0) {
+        e.gate = 1
+        stopZone.position.set(skyRailEntrance[0], 0, skyRailEntrance[1])
+        setGoal({ x: skyRailEntrance[0], z: skyRailEntrance[1], name: 'SkyRail Central' })
+        notify('Passenger aboard  /  SkyRail before departure', 2.2)
+      } else win('Transfer complete  /  ' + e.time.toFixed(1) + ' s', e.time)
     }
     return
   }

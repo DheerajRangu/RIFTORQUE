@@ -1168,7 +1168,20 @@ header {
 #playback b {
   color: #ff836b;
 }
-#skip {
+#replayControls {
+  position: absolute;
+  bottom: max(4vh, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+#replayControls button[aria-pressed=true] {
+  background: #ffc75d;
+  color: #09131e;
+}
+#replayControls button, #skip {
   padding: 10px 18px;
   background: #071322ba;
   border: 1px solid #87bbcd80;
@@ -1512,3 +1525,7 @@ header {
   letter-spacing: 0.05em;
   font-variant-numeric: tabular-nums;
 }
+
+#load strong{color:#ffc45d}
+#load progress{width:min(66vw,320px);height:6px;margin:24px auto 0;accent-color:#ffc45d}
+#load small{font:600 13px Barlow;letter-spacing:.15em;color:#cedce7;text-transform:uppercase}

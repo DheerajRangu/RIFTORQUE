@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict'
+import { gps, guideCar, setGoal, cityStops } from '../src/city-gps.ts'
+import { beginRelay, relayStep, relay, relayReward } from '../src/district-rush.ts'
+const tick = (y=0, flying=false, dt=1) => relayStep(dt,{ ...gps.goal, y }, flying, false)
+beginRelay()
+for(const index of [4,0,3,7]) {
+  assert.equal(gps.goal.name, cityStops[0][index].name)
+  assert.equal(guideCar(gps.goal,0,false,.1,false),undefined)
+  assert.equal(tick(20,true),undefined)
+  assert.equal(tick().boost,true)
+}
+assert.equal(tick(68),undefined)
+assert.equal(tick(110,true),undefined)
+assert.equal(tick(80,true).time,11)
+assert.equal(gps.goal,null)
+assert.equal(tick(),undefined)
+beginRelay()
+assert.match(tick(0,false,46).message,/Time up/)
+beginRelay()
+setGoal(cityStops[0][4])
+assert.match(tick().message,/cancelled/)
+assert.equal(gps.goal,cityStops[0][4])
+beginRelay()
+relayStep(.1,{x:0,y:0,z:0},false,true)
+assert.equal(relay.index,-1)
+assert.equal(gps.goal,null)
+assert.deepEqual(relayReward(0,95),{record:true,payout:500})
+assert.deepEqual(relayReward(95,90),{record:true,payout:250})
+assert.deepEqual(relayReward(90,90),{record:false,payout:125})
+console.log('District Rush checks passed')

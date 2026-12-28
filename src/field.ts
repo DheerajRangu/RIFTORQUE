@@ -54,6 +54,10 @@ detail(mineral, false)
 const block = new T.BoxGeometry(),
   tube = new T.CylinderGeometry(0.5, 0.5, 1, 18),
   cap = new T.SphereGeometry(0.5, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2)
+const reflector = new T.LatheGeometry(
+  Array.from({ length: 13 }, (_, j) => new T.Vector2(j / 24, 0.16 * (j / 12) ** 2)), 32,
+).rotateX(Math.PI / 2)
+const foil = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.4, metalness: 0.45 })
 const fractured = new T.IcosahedronGeometry(0.5, 1)
 const pos = fractured.attributes.position
 for (let i = 0; i < pos.count; i++) {
@@ -98,6 +102,9 @@ export class Field {
     o.updateMatrix()
     group.values.push(o.matrix.clone())
     group.colors.push(c)
+  }
+  dish(x: number, y: number, z: number, yaw: number) {
+    this.piece(reflector, foil, 0xbdcbd4, x, y, z, 13, 13, 13, yaw)
   }
   build() {
     for (const { g, m, values, colors } of this.groups.values()) {

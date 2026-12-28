@@ -1,3 +1,8 @@
+import { waystations } from './waystations'
+import { ridgeHeight } from './climate-detail'
+import { shoulders } from './shoulders'
+import { receivesSun } from './lighting'
+import { fieldGear } from './field-gear'
 import { buildMarsRail } from './mars-rail'
 import { marsShower } from './mars-shower'
 import { roadside } from './roadside'
@@ -256,12 +261,7 @@ function terrain(id: number) {
       rows = 20
     for (let i = 0; i <= cols; i++) {
       const a = ((i % cols) * Math.PI * 2) / cols
-      const crest =
-        (ice ? 170 : 96) +
-        layer * 83 +
-        46 * Math.sin(7 * a + layer) +
-        (id === 1 ? 16 : 38) * Math.cos(a * 22) +
-        (id === 1 ? 7 : 21) * Math.sin(91 * a)
+      const crest = ridgeHeight(id, a, layer)
       for (let j = 0; j <= rows; j++) {
         const t = j / rows
         const r = 740 + layer * 260 + Math.sin(a * 53 + j * 0.43) * 8 + Math.cos(a * 21) * 34 + t * 292
@@ -670,6 +670,7 @@ function terrain(id: number) {
       obstacles.push({ x, z, r: 7.3 + (i % 3) * 0.92, h: 9 })
     }
   }
+  const clusters: T.Vector3[] = []
   for (let i = 2; i < 360; i += id === 14 ? 5 : 7) {
     const p = path[i],
       next = path[i + 1],
@@ -694,9 +695,15 @@ function terrain(id: number) {
           continue
         obstacles.push({ x: bx, z: bz, r: 10, h: 24 + (n % 6) * 9 })
       }
+      // Save each dense verge footprint so new landmarks can occupy the gaps.
+      if (id > 1 && id !== 14) {
+        const centre = [2, 3, 5].includes(id) ? 29 : [9, 10].includes(id) ? 27 : 22
+        clusters.push(new T.Vector3(p.x + s * Math.cos(a) * centre, 0, p.z - s * Math.sin(a) * centre))
+      }
       vergeSite(field, id, p.x, p.z, a, s, n)
     }
   }
+  waystations(field, id, path, shortcut, obstacles, clusters)
   field.build()
   for (const mesh of park.children)
     if (mesh instanceof T.InstancedMesh && mesh.userData.field) {
@@ -708,6 +715,13 @@ function terrain(id: number) {
       }
       stream(mesh, id === 14 ? 365 : id === 12 ? 142 : 300)
     }
+  shoulders(id,path,mat,put)
+  const vergeMaterial=materials.get('shoulder')
+  if(vergeMaterial instanceof T.MeshStandardMaterial){
+    vergeMaterial.vertexColors=true
+    vergeMaterial.side=T.DoubleSide
+    receivesSun(vergeMaterial)
+  }
   verge(id, path, put, mat, ground)
   roadside(id, path, put, mat, shortcut)
   if (objects.has('blade')) leaves(materials.get('blade') as T.MeshStandardMaterial, id)
@@ -811,11 +825,12 @@ function terrain(id: number) {
     })
     if (!['edge', 'hazard', 'lamp', 'blade', 'bright', 'brush', 'trees', 'snow', 'glow'].includes(key))
       mesh.layers.enable(2)
-    if (!['blade', 'boulder', 'bright', 'brush'].includes(key)) {
+    if (!['blade', 'boulder', 'bright', 'brush','shoulder'].includes(key)) {
       mesh.layers.enable(3)
       mesh.layers.enable(5)
     }
-    if (
+    if (key === 'shoulder') stream(mesh, 104)
+    else if (
       [
         'brush',
         'blade',
@@ -883,8 +898,8 @@ function terrain(id: number) {
   }
   ground.restore()
   shade.needsUpdate = true
-  const shell = new T.CylinderGeometry(1.12, 1.19, 1, 12)
-  const band = new T.CylinderGeometry(1.22, 1.22, 1, 12)
+  const finish = id === 1 ? '#873d20' : ice ? '#355476' : id === 10 ? '#a05032' : '#324355'
+  const crate = fieldGear(true, finish), tank = fieldGear(false, finish)
   const group = new T.Group()
   for (let i = 0; i < 36; i++) {
     const p = path[10 * i + 4],
@@ -894,32 +909,11 @@ function terrain(id: number) {
       const kit = j === 2
       const s = (i % 2 ? 1 : -1) * (kit ? -5 : 9 + j * 6)
       const position = new T.Vector3(p.x + Math.cos(tangent) * s, 0, p.z - Math.sin(tangent) * s)
-      const mesh = new T.Group()
+      const mesh = (kit ? crate : tank).clone()
       position.y = elevation(id, position.x)
       mesh.position.copy(position)
       mesh.rotation.y = tangent
-      if (kit) {
-        box(mesh, basalt, 0, 0.62, 0, 1.65, 1.19, 1.24)
-        box(mesh, mint, 0, 0.7, 0.64, 0.83, 0.19, 0.036)
-        box(mesh, mint, 0, 0.7, 0.64, 0.19, 0.83, 0.036)
-        box(mesh, mint, 0, 0.7, -0.64, 0.83, 0.19, 0.036)
-        box(mesh, mint, 0, 0.7, -0.64, 0.19, 0.83, 0.036)
-      } else {
-        const core = new T.Mesh(shell, basalt)
-        {
-          mesh.scale.set(0.65, 0.66, 0.65)
-          box(mesh, basalt, 0, 2.74, 0, 0.58, 0.5, 0.55)
-          box(mesh, copper, 0, 3, 0, 0.92, 0.12, 0.92)
-        }
-        core.scale.y = 2.57
-        core.position.y = 1.29
-        mesh.add(core)
-        for (const y of [0.17, 1.73, 2.36]) {
-          const b = new T.Mesh(band, y === 1.73 ? white : copper)
-          b.position.y = y
-          b.scale.y = y === 1.73 ? 0.13 : 0.23
-          mesh.add(b)
-        }
+      if (!kit) {
         ground.fillStyle = '#17101c99'
         ground.beginPath()
         ground.ellipse(768 + position.x + 0.8, 768 + position.z, 2.17, 1.35, -0.28, 0, Math.PI * 2)

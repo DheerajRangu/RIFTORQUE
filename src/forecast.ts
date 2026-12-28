@@ -1,3 +1,4 @@
+import {hunt} from './hunt-rules.ts'
 export const skies = [
   'Clear Sky',
   'Sunny',
@@ -37,11 +38,14 @@ export const quick = [
   'After the Storm',
   'Extreme Rain',
   'Cinematic Rain',
+  'Golden Evening',
+  'Wet Dusk',
 ]
 export function preset(id: number, hour = 18.5) {
   const [rain, cloud, wind, fog, thunder] = fronts[id] ?? fronts[5]
   return {
     id,
+    clock:0,
     hour,
     rain,
     cloud,
@@ -58,6 +62,14 @@ export function preset(id: number, hour = 18.5) {
     flash: 1,
   }
 }
+export const clockNames=['Classic · 26m 40s','Device time','Fast · 6 minutes','Fixed time']
+export function deviceHour(now=new Date()){
+  return now.getHours()+(now.getMinutes()*60+now.getSeconds()+now.getMilliseconds()/1000)/3600
+}
+export function advanceHour(hour:number,dt:number,clock:number){
+  if(clock===1)return deviceHour()
+  return (hour+dt*(clock===2?1/15:clock===3?0:.015))%24
+}
 export const weather = preset(12)
 const key = 'neon.weather.1'
 try {
@@ -66,12 +78,12 @@ try {
     for (const k of Object.keys(weather) as (keyof typeof weather)[]) {
       const v = saved[k]
       if (
-        (!['id', 'physics', 'wiper', 'flash'].includes(k) || Number.isInteger(v)) &&
+        (!['id', 'physics', 'wiper', 'flash', 'clock'].includes(k) || Number.isInteger(v)) &&
         typeof v === typeof weather[k] &&
         (typeof v === 'boolean' ||
           (Number.isFinite(v) &&
             v >= 0 &&
-            v <= ({ id: 12, hour: 24, physics: 2, speed: 3, wiper: 5, flash: 2 }[k as string] ?? 1)))
+            v <= ({ id: 12, clock: 3, hour: 24, physics: 2, speed: 3, wiper: 5, flash: 2 }[k as string] ?? 1)))
       )
         Object.assign(weather, { [k]: v })
     }
@@ -117,7 +129,7 @@ export function advanceWeather(dt: number, map: number, cover: boolean, locked: 
   air.cover = cover
   air.map = map
   air.locked = locked
-  const target = weather.id === 12 ? fronts[sequence[Math.floor(air.time / 32) % sequence.length]] : null
+  const target = hunt.active ? fronts[8] : weather.id === 12 ? fronts[sequence[Math.floor(air.time / 32) % sequence.length]] : null
   const rate = 1 - Math.exp(-dt * weather.speed * (target ? 0.22 : 1.6))
   air.rain += ((target?.[0] ?? weather.rain) - air.rain) * rate
   air.cloud += ((target?.[1] ?? weather.cloud) - air.cloud) * rate

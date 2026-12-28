@@ -44,7 +44,7 @@ export function takeCar(id: number) {
   for (const b of convoy) b.setEnabled(false)
   heistDrive.loan = id
 }
-export function descend(pos: T.Vector3, speed: number) {
+export function descend(pos: T.Vector3, speed: number, z=260) {
   if (!passage) {
     passage = physics.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0, depth, 0))
     for (const s of [-1, 1]) {
@@ -59,7 +59,7 @@ export function descend(pos: T.Vector3, speed: number) {
   }
   passage.setEnabled(true)
   heistDrive.below = true
-  pos.set(0, depth, 260)
+  pos.set(0, depth, z)
   chassis.setTranslation(pos, true)
   chassis.setRotation({ x: 0, y: 0, z: 0, w: 1 }, true)
   chassis.setLinvel({ x: 0, y: 0, z: -speed }, true)

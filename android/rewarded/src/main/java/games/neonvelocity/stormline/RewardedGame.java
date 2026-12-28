@@ -29,7 +29,7 @@ public final class RewardedGame extends Game {
         refresh();
     }
 
-    private boolean alive() { return !isDestroyed() && !isFinishing(); }
+    private boolean alive() { return hasGameView() && !isDestroyed() && !isFinishing(); }
 
     private final class Bridge {
         @JavascriptInterface public boolean testing() { return BuildConfig.DEBUG; }

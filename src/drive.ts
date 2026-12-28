@@ -1,7 +1,35 @@
+import {burnout} from './burnout'
+import { roofPanels, eave, halfSpan, halfRun } from './covered-road'
+import { signature } from './signature-buildings'
+import { wreckLayer } from './patrol-wreck'
+import {collectLights,trafficLighting} from './traffic-lighting'
+import {meteor} from './meteor-rules'
+import {invasion} from './invasion-rules'
+import {hunt} from './hunt-rules.ts'
+import {death} from './death-rules'
+import {raid} from './highway-rules'
+import { crossingAlert, floodGap } from './evacuation'
+import { stormView } from './squall-view'
+import { floodDepth, sampleStorm, squall } from './squall'
+import {fireScene} from './fire-scene'
+import { emergency } from './dispatch'
+import { mobile } from './mobile'
+import { loadSupport, weaken, advanceSupports } from './supports'
+import { clearSignals, signal as broadcast, signals, crossingGap, rearSiren } from './street-response'
+import {lantern} from './lantern-course'
+import {skyRun} from './skyport-course'
+import {initSlide,resetRockfall,advanceSlide} from './rockslide'
+
+import {trailOffset,trailLane} from './metro-map'
+import {initFreight,stopFreight,chaseStep,freight} from './freight-run'
+import { deckAt, linkHeight, linkSlope } from './sky-link'
+import { stripRun } from './night-strip'
+import { detach, travel, dropped, quayClearance } from './quay'
 import {
   paradise,
   clearParadise,
   advanceBlasts,
+  fractureDeck, advanceDeck, bridgeClearance,
   ignite,
   spans,
   targets,
@@ -9,6 +37,7 @@ import {
   delay,
 } from './paradise-rules'
 import { live as outbreakLive, run as outbreak } from './outbreak-rules'
+import { approach, boxGap, collisionMotion } from './road-safety'
 import { trainLive, run as trainRun, ride, engine, chargeCars, travelStep } from './train-rules'
 import { running as volcanoLive, roadZ, stepVolcano } from './volcano-rules'
 import { floodActive, stepFlood, tide, shoreline, readyForFlight } from './surge-rules'
@@ -48,10 +77,10 @@ import {
   perimeter,
   bayWidth,
 } from './frontage'
-import { serviceVehicle } from './transit'
+import { serviceVehicle, serviceBrake } from './transit'
 import { setGoal } from './city-gps'
 import { boroughAt, crossing } from './boroughs'
-import { cityWalls } from './streetscape'
+import { cityWalls, linkWalls } from './streetscape'
 import {
   cityRoute,
   inHills,
@@ -60,13 +89,13 @@ import {
   inArcade,
   specialBlock,
   noSpan,
-  onPad,
+  onPad,onRunway,
   padApproach,
   pad,
   localTime,
   rushHour,
 } from './metro-map'
-import { gantries } from './bay'
+import { gantries, portBuildings } from './bay'
 import { rush, course } from './overdrive'
 import { beginShot, clearShot } from './action-camera'
 import { rotation, traction, slide as handling, resetSlide } from './handling'
@@ -83,6 +112,7 @@ import {
 } from './overboard'
 import { fail, failures } from './collapse'
 import {
+  airSupport,
   pedestrianAlert,
   pitContact,
   heat,
@@ -105,12 +135,11 @@ import {
   type Site,
 } from './demolition'
 import { wheelLot, district, lotId, plaza, railId, tunnelId } from './blocks'
-import { clearReplay, recordLab } from './replay'
+import { clearReplay, recordLab, recordContact } from './replay'
 import { advanceSignals, centralLight, lightFor, resetSignals } from './signals'
 import {contactGrip} from './forecast'
 import { climate } from './climate'
 import { beams } from './beams'
-import { crowd } from './crowd'
 import {
   portStart,
   shore,
@@ -126,18 +155,20 @@ import {
 import { roll, resetRoll, startRoll, rollStep } from './air-roll'
 import { chaos, resetChaos } from './chaos-state'
 import { dive, endDive, pilot } from './submersible'
-import { garage, cars } from './garage'
+import { floorY, roof, roofStep, resetRoof, roofStart } from './roof-run'
+import { garage, cars, earn } from './garage'
 import { coachwork } from './coachwork'
 import R from '@dimforge/rapier3d-compat'
 import { initOpponent, opponent, opponentHit, steerOpponent, syncOpponent, stopOpponent } from './duel'
 import * as T from 'three'
-import { scene, player, cam, flying } from './scene'
-import { grid, edge, lane, towers, covered, onRoad } from './blocks'
-import { collide, restore, effects, glass, impactSite, wingWear } from './crash'
+import { scene, player, cam, flying, pedestrians, worldTime } from './scene'
+import { grid, edge, lane, towers, covered, onRoad, terminus, stationTerrace, railZ as stationZ } from './blocks'
+import { collide, restore, effects, glass, impactSite, wingWear, tyres } from './crash'
 import { labX, labZ, panes, buildLab } from './impact-lab'
 import { batch } from './vehicle'
 import { car, basic } from './car'
 
+export const ridgeAlert={pending:false}
 export const steering = { assisted: true, reserveLane: false, circuit: false, baySprint: false }
 const kit = coachwork(player.body)
 const trails = wingTrails(scene)
@@ -206,6 +237,11 @@ export function cancelPower() {
   heat.jam = 0
 }
 export function activate() {
+  if (invasion.active) return 'Alien Invasion · Pulse only'
+  if (hunt.active) return 'Storm Hunters · Nitro and Pulse only'
+  if (meteor.active) return "Evacuation · Nitro and shield only"
+  if (death.active) return 'Death Highway · Nitro and Pulse only'
+  if (stripRun.crew>=0) return 'Midnight series · Nitro only'
   if (outbreakLive()) return 'Use mounted weapon'
   if (trainLive()) return 'Use Pulse on the train'
   if (heistDrive.below) return 'Power offline underground'
@@ -295,11 +331,16 @@ export const state = {
 }
 const rails = new Map<number, R.Collider>(),
   guards = new Map<number, number>()
+let response:ReturnType<typeof emergency>
+let evacuationSent = false
 let world: R.World, body: R.RigidBody, titanBody: R.RigidBody
 export const { lab, screens } = buildLab(scene)
 let testWall: R.Collider
 const wingBoxes: R.Collider[] = []
+scene.add(wreckLayer)
 const fx = demolitionFX(scene)
+const fires=fireScene(scene)
+const stormFrame = stormView(scene)
 export function combatBurst(point: T.Vector3) {
   fx.burst(point)
 }
@@ -332,8 +373,16 @@ function groundFloor(parcel: Parcel, block: R.RigidBody) {
     facades.set(c.handle, kind)
   }
   if (!brokenWindows.has(site.id)) return wall(0, 0, 2 * front, 2 * front)
-  if (!shapes.some((c) => facades.get(c.handle) === 'Shop interior'))
-    wall(0, 0, 2 * rear, 2 * rear, 'Shop interior')
+  if (!shapes.some((c) => facades.get(c.handle) === 'Shop interior')) {
+    if (terminus(site.x, site.z)) {
+      // After glass breaks, the side shops retain their shallow rear wall.
+      // The centre bay extends to the reception desk, five metres inside.
+      for (const hand of [-1, 1])
+        wall(0, hand * (rear + 7) / 2, rear * 2, rear - 7, 'Shop interior')
+      const recess = 5 - (front - rear)
+      wall(Math.sign(site.x) * recess / 2, 0, rear * 2 - recess, 14, 'Shop interior')
+    } else wall(0, 0, 2 * rear, 2 * rear, 'Shop interior')
+  }
   perimeter(site.id, wall)
 }
 const forces = new Map<number, (typeof units)[number]>()
@@ -351,16 +400,41 @@ const clamp = T.MathUtils.clamp
 const vehCollider = () =>
   R.ColliderDesc.cuboid(1.07, 0.65, 2.4).setTranslation(0, 0.66, 0).setFriction(0.08).setRestitution(0.15)
 const districtShapes: R.Collider[] = []
+const cargoBodies: R.RigidBody[] = []
+const loadPoint = new T.Vector3()
+const loadRotation = new T.Quaternion()
+const loadAxis = new T.Vector3(0, 0, 1)
+function moveFreight() {
+  for (let i = 0; i < cargoBodies.length; i++) {
+    const crane = gantries[i], rigid = cargoBodies[i]
+    const nearby = !trip.map && Math.abs(pos.x - 701) < 90 && Math.abs(pos.z - crane.z) < 86
+    if (!nearby) {
+      if (rigid.isEnabled()) rigid.setEnabled(false)
+      continue
+    }
+    if (crane.age < 0) travel(crane, worldTime.value, i)
+    const pose = crane.age < 0 ? null : dropped(crane, crane.age)
+    loadPoint.set(pose?.x ?? crane.x, pose?.y ?? crane.y, crane.z)
+    loadRotation.setFromAxisAngle(loadAxis, pose?.roll ?? 0)
+    if (!rigid.isEnabled()) {
+      rigid.setTranslation(loadPoint, true)
+      rigid.setRotation(loadRotation, true)
+      rigid.setEnabled(true)
+    }
+    rigid.setNextKinematicTranslation(loadPoint)
+    rigid.setNextKinematicRotation(loadRotation)
+  }
+}
 const dockColliders = new Map<number, (typeof gantries)[number]>()
-function dropGantry(crane: (typeof gantries)[number]) {
+function dropGantry(crane: (typeof gantries)[number],causedByPlayer=true) {
   if (crane.age >= 0) return
+  travel(crane, worldTime.value, gantries.indexOf(crane))
+  detach(crane)
   crane.age = 0
   for (const [handle, owner] of dockColliders)
     if (owner === crane) world.getCollider(handle).setEnabled(false)
   fx.burst(new T.Vector3(690, 20, crane.z), true)
-  crime(35)
-  destruction.objects++
-  heat.noise = 1
+  if(causedByPlayer){crime(35);destruction.objects++;heat.noise=1}
 }
 function blastDocks(p: T.Vector3, radius: number) {
   if (p.x < 665 - radius || p.x > 750 + radius) return
@@ -377,7 +451,7 @@ function blastDocks(p: T.Vector3, radius: number) {
 export async function init() {
   await R.init()
   world = new R.World({ x: 0, y: -9.81, z: 0 })
-  scene.add(strip.root)
+  scene.add(strip.root,airSupport.root)
   fx.bind(world)
   world.timestep = step
   body = world.createRigidBody(
@@ -415,15 +489,15 @@ export async function init() {
     world.createCollider(R.ColliderDesc.cuboid(2200, 260, 3).setTranslation(0, 0, (edge + 3) * k))
   }
   world.createCollider(R.ColliderDesc.cuboid(2100, 1, 2100).setTranslation(0, -1, 0))
-  function wall(x: number, y: number, z: number, w: number, h: number, d: number, heading = 0) {
+  function wall(x: number, y: number, z: number, w: number, h: number, d: number, heading = 0, roll=0) {
     return world.createCollider(
       R.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
         .setTranslation(x, y, z)
-        .setRotation({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) })
+        .setRotation(new T.Quaternion().setFromEuler(new T.Euler(0,heading,roll)))
         .setFriction(0.05),
     )
   }
-  for (const box of cityWalls) districtShapes.push(wall(...box))
+  for (const box of [...cityWalls,...linkWalls]) districtShapes.push(wall(...box))
   for (let i = 0; i < count; i += 2) {
     const a = highway[i],
       b = highway[Math.min(count, i + 2)]
@@ -451,6 +525,12 @@ export async function init() {
       )
       dockColliders.set(shape.handle, crane)
     }
+  for (const crane of gantries) {
+    const rigid = world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased())
+    world.createCollider(R.ColliderDesc.cuboid(5, 1.5, 1.5).setFriction(0.32), rigid)
+    rigid.setEnabled(false)
+    cargoBodies.push(rigid)
+  }
   clockWall = wall(-16.25, 24.6, -20, 9.6, 9.6, 0.6)
   wall(652, 0.4, 0, 1, 1, 1258)
   for (const k of [-1, 1]) wall(652, 0.4, k * 1326, 1, 1, 1350)
@@ -487,6 +567,9 @@ export async function init() {
       a.rigid,
     )
   }
+  response=emergency(scene,world)
+  initSlide(scene,world)
+  initFreight(world,scene)
   reset(false, 247, portStart)
 }
 // Stream solid cores for the settled heaps. Only add them after the wreckage
@@ -547,18 +630,23 @@ function collisionBlocks() {
       const x = (a + 0.5) * grid,
         z = (b + 0.5) * grid
       let parcel: { site: Site; shapes: R.Collider[] } | undefined
-      function box(X: number, Y: number, Z: number, w: number, h: number, d: number, kind = '') {
-        const shape = world.createCollider(
-          R.ColliderDesc.cuboid(w / 2, h / 2, d / 2)
-            .setTranslation(X, Y, Z)
-            .setFriction(0.1),
-          block,
-        )
+      function attach(desc: R.ColliderDesc, kind: string) {
+        const shape = world.createCollider(desc.setFriction(0.1), block)
         if (kind && parcel) {
           facades.set(shape.handle, kind)
           locations.set(shape.handle, parcel.site)
           parcel.shapes.push(shape)
         }
+      }
+      function box(X: number, Y: number, Z: number, w: number, h: number, d: number, kind = '') {
+        attach(R.ColliderDesc.cuboid(w / 2, h / 2, d / 2).setTranslation(X, Y, Z), kind)
+      }
+      for (const { site, w, h, d } of portBuildings) {
+        if (Math.floor(site.x / grid) !== a || Math.floor(site.z / grid) !== b || ruins.has(site.id))
+          continue
+        parcel = { site, shapes: [] }
+        parcels.set(site.id, parcel)
+        box(site.x, site.h - h / 2, site.z, w, h, d, 'Tower')
       }
       const zone = district(x, z)
       if (a < 4)
@@ -583,6 +671,36 @@ function collisionBlocks() {
           // Three contiguous shops share a plinth with the tower above.
           groundFloor(parcel, block)
           box(X, 9.68, Z, 43.1, 9.68, 43.1, 'Building')
+          if (terminus(X, Z)) {
+            const { floor, length, depth, height, z } = stationTerrace
+            box(X, floor + height / 2, z, length, height, depth, 'Building')
+            box(Math.sign(X) * 15.4, 4.17, Z, 2.7, .29, 14, 'Building')
+          }
+          // Projecting Kasumi rooms start above the shops. Keep the
+          // pavement open, but stop aerial traffic and camera rays at the glass.
+          if (Math.abs(X) === 38 && Math.abs(Z) === 38) {
+            const sx = Math.sign(X), sz = Math.sign(Z)
+            if (X > 0 && Z < 0) {
+              box(15.3, 9.8, -25, 2.6, 9.4, 12, 'Building')
+              box(25, 9.8, -15.3, 12, 9.4, 2.6, 'Building')
+              // The other three quadrants are inside the flat wings and tower.
+              attach(R.ColliderDesc.cylinder(4.7, 5).setTranslation(19, 9.8, -19), 'Building')
+            } else {
+              box(15.2 * sx, 9.5, 22.5 * sz, 2.8, 9.3, 17, 'Building')
+              box(22.5 * sx, 9.5, 15.2 * sz, 17, 9.3, 2.8, 'Building')
+            }
+          }
+          const design=signature(X,Z)
+          if(design){
+            for(const p of design){
+              if(!p.solid)continue
+              const half=p.yaw*.5
+              attach(R.ColliderDesc.cuboid(p.w/2,p.h/2,p.d/2)
+                .setRotation({x:0,y:Math.sin(half),z:0,w:Math.cos(half)})
+                .setTranslation(X+p.x,p.y,Z+p.z),'Tower')
+            }
+            continue
+          }
           box(X, (h + 14.52) / 2, Z, w, h - 14.52, d, 'Tower')
           if (zone === 'FOUNDRY') {
             for (const k of [-1, 1]) box(X + k * w * 0.26, h + 10.5, Z, 3.5, 21, 3.5, 'Tower')
@@ -609,18 +727,29 @@ function collisionBlocks() {
         spanBox(railId(rx, rz), center, rz, 13, length / 2, 5.15)
       ) {
         box(center, 11.4, rz, length, 2.3, 10.3, 'Rail')
-        if (rx === 0 && rz === -38) box(0, 13.7, -38, 32, 8.8, 11, 'Station')
-        for (const k of [-1, 1])
+        if (rx === 0 && rz === stationZ) {
+          box(0, 13.7, stationZ, 32, 8.8, 11, 'Station')
+          for (const k of [-1, 1])
+            for (const j of [-1, 1])
+              box(k * 15.6, 10, stationZ + j * 4.8, 1.2, 20, 1.2, 'Pillar')
+        } else for (const k of [-1, 1])
           if (rx + k * 11.9 < 639) box(rx + k * 11.9, 5, rz, 1.5, 11, 3.5, 'Pillar')
       }
       if (
         !specialBlock(rx, z) &&
         a < 4 &&
         a % 3 === 1 &&
-        spanBox(tunnelId(rx, z), rx, z, 8.5, 11.5, 45)
+        spanBox(tunnelId(rx, z), rx, z, 9.4, halfSpan, halfRun)
       ) {
-        box(rx, 8, z, 23, 1, 90, 'Tunnel')
-        for (const k of [-1, 1]) box(rx + 11.45 * k, 4, z, 1, 8, 90, 'Tunnel')
+        for(const p of roofPanels){
+          attach(R.ColliderDesc.cuboid(p.length/2,.29,halfRun)
+            .setRotation({x:0,y:0,z:Math.sin(p.roll/2),w:Math.cos(p.roll/2)})
+            .setTranslation(rx+p.x,p.y-.16,z),'Tunnel')
+        }
+        for(const k of [-1,1]){
+          box(rx+halfSpan*k,eave/2,z,1,eave,halfRun*2,'Tunnel')
+          box(rx,7.46,z+k*halfRun,12.3,1.64,.41,'Tunnel')
+        }
       }
     }
   for (const [key, o] of fixed)
@@ -642,7 +771,7 @@ function canLand() {
     const q = c.translation()
     if (Math.abs(q.x - pos.x) < 6 && Math.abs(q.z - pos.z) < 6) return false
   }
-  if (onPad(pos.x, pos.z) && pos.y >= pad.y - 1) return true
+  if ((onPad(pos.x, pos.z)||onRunway(pos.x,pos.z)) && pos.y >= pad.y - 1) return true
   if (inHills(pos.x, pos.z)) return !covered(pos.x, pos.z) && onRidge(pos.x, pos.z)
   if (inArcade(pos.x, pos.z)) return !covered(pos.x, pos.z) && Math.abs(pos.x + 240) < 4
   if (onRoad(pos.x, pos.z)) return true
@@ -667,6 +796,7 @@ function plunge(x: number, z: number, air: boolean) {
   state.climb = state.target = 0
 }
 export function recover() {
+  burnout.reset()
   if (!sinking.active) return
   keys.clear()
   clearShot()
@@ -779,6 +909,7 @@ function clearRoll() {
   if (stunt.index < 0) pivot.rotation.z = 0
 }
 export function foldWings() {
+  if(invasion.active)return 'Keep wings deployed'
   if (dive.active) return 'Surface first'
   const s = state
   if (!heat.free || !s.flying || sinking.active) return ''
@@ -795,6 +926,11 @@ export function foldWings() {
   return 'Free fall  /  Open wings to pull up'
 }
 export function flight() {
+  if(invasion.active)return 'Stay airborne'
+  if(hunt.active)return 'Storm Hunters · Ground only'
+  if(meteor.active)return "Evacuation · Ground only"
+  if(death.active)return 'Death Highway · Ground only'
+  if (stripRun.crew>=0) return 'Street race · Flight locked'
   if (outbreakLive()) return 'Ground rescue only'
   if (trainLive()) return 'Board the train with Pulse'
   if (paradise.active && paradise.blackout) return 'Ground escape only'
@@ -804,13 +940,22 @@ export function flight() {
     dive.rising = true
     return 'Surfacing'
   }
+  const leavingRoof = roof.active
+  if (roof.active) {
+    if (state.damage >= 100) return 'Repair required'
+    if (roof.duration) return 'Finish the jump first'
+    roof.active=false
+    roof.exit=true
+    roof.display=0
+    pivot.rotation.set(0,0,0)
+  }
   if (stunt.index >= 0) return 'Finish the jump first'
   if (sinking.active) return 'Recovery in progress'
   const s = state
   if (s.folded) return foldWings()
   if (s.damage >= 100) return 'Repair required'
   if (!s.flying) {
-    if (!trip.map && covered(pos.x, pos.z)) return 'Move clear of the overpass'
+    if (!trip.map && !leavingRoof && covered(pos.x, pos.z)) return 'Move clear of the overpass'
     s.flying = true
     s.target = floodActive() ? 88 : pos.x > shore ? 128 : Math.min(230, pos.y + 42)
     return 'Lift off  /  ' + s.target + ' m'
@@ -818,6 +963,10 @@ export function flight() {
   if (s.target === 0) {
     s.target = Math.max(pos.y, 12)
     return 'Landing canceled'
+  }
+  if(!trip.map&&onRunway(pos.x,pos.z)&&pos.y>=pad.y){
+    s.target=0
+    return 'Landing · Runway 36'
   }
   const distance = trip.map ? -1 : padApproach(pos)
   if (distance > 0) return 'Pad 03  /  Move over the circle'
@@ -860,14 +1009,46 @@ export function startLab() {
 }
 let courseBody: R.RigidBody | undefined
 export const route = cityRoute()
+export const raidHooks={clear:()=>{}}
+export function meteorBurst(point:T.Vector3){fx.burst(point,true)}
+export function raidImpact(point:T.Vector3,hit:boolean){
+  fx.burst(point.clone().setY(1),true)
+  if(!hit){fx.pulse(point,39);return}
+  const v=body.linvel()
+  body.setLinvel({x:v.x*.45,y:v.y,z:v.z*.45},true)
+  state.damage=Math.min(100,state.damage+23)
+  state.shake=.26
+}
+export let driveSession = 0
 export function reset(
   bay = false,
   location = 247,
-  spawn?: { x: number; z: number; yaw?: number; loop?: boolean; altitude?: number },
+  spawn?: { x: number; z: number; yaw?: number; loop?: boolean; altitude?: number; rooftop?: boolean },
   map = 0,
   stage = -1,
   hard = false,
 ) {
+  burnout.reset()
+  driveSession++
+  resetRoof(!map && spawn?.rooftop === true)
+  // A fresh spawn must not inherit a partial physics step from the last drive.
+  ridgeAlert.pending=false
+  raidHooks.clear()
+  resetRockfall()
+  stopFreight()
+  response?.clear()
+  evacuationSent = false
+  fires.clear()
+  sampleStorm(0,0,0,0,false)
+  stormFrame(pos,0,0)
+  clearSignals()
+  lantern.active=false
+  skyRun.active=false
+  stripRun.active=false
+  stripRun.showcase=0
+  stripRun.countdown=0
+  stripRun.crew=-1
+  accumulator = 0
   clearRoll()
   clearParadise()
   titanBody.setEnabled(false)
@@ -947,6 +1128,7 @@ export function reset(
   brokenRail.clear()
   for (const [id, crane] of dockColliders) if (crane.age >= 0) world.getCollider(id).setEnabled(true)
   for (const crane of gantries) crane.age = -1
+  for (const rigid of cargoBodies) rigid.setEnabled(false)
   endDive()
   power.left = power.cooldown = 0
   shock.radius = 0
@@ -977,6 +1159,7 @@ export function reset(
   parcels.clear()
   for (const item of fleet) {
     wrecks.delete(item.root)
+    item.root.userData.hazards = false
     item.root.rotation.x = item.root.rotation.z = 0
   }
   traffic.forEach(
@@ -1009,7 +1192,7 @@ export function reset(
     lift: 0,
     manual: false,
   })
-  pos.y = elevation(map, pos.x)
+  pos.y = roof.active ? floorY : elevation(map, pos.x)
   if (bay) {
     pos.copy(at(location, 1.87))
     state.yaw = player.root.rotation.y = highway[Math.round(location / unit)].angle
@@ -1040,10 +1223,12 @@ export function reset(
   resetSignals()
   for (const a of traffic) {
     a.street = Infinity
+    a.restart = 0
     a.speed = a.cruise
   }
 }
 type Traffic = {
+  restart: number
   root: T.Group
   rigid?: R.RigidBody
   street: number
@@ -1053,7 +1238,7 @@ type Traffic = {
   speed: number
   cruise: number
 }
-export const traffic: Traffic[] = Array.from({ length: 30 }, (_, i) => {
+export const traffic: Traffic[] = Array.from({ length: mobile ? 24 : 30 }, (_, i) => {
   const kind = [6, 21].includes(i)
     ? 'bus'
     : [2, 13, 26].includes(i)
@@ -1084,6 +1269,7 @@ export const traffic: Traffic[] = Array.from({ length: 30 }, (_, i) => {
     dir,
     horizontal,
     street: Infinity,
+    restart: 0,
     speed: 8 + ((i * 7) % 11),
     cruise: 8 + ((i * 7) % 11),
     offset: i === 7 ? -77 : i === 6 ? -55 : (i % 5) * 87 - 172,
@@ -1140,13 +1326,26 @@ export const bayTraffic: TrafficWithPath[] = Array.from({ length: 16 }, (_, i) =
   return { root, s: i * 100, lane: [6.48, -2.3, 6.56, -5.6][i % 4], speed: 12 + (i % 2) * 3 }
 })
 type TrafficWithPath = { root: T.Group; s: number; lane: number; speed: number; rigid?: R.RigidBody }
-const wrecks = new Map<T.Group, { age: number; v: T.Vector3 }>()
-function wreckCar(car: (typeof fleet)[number], origin = pos) {
+const wrecks = new Map<T.Group, { age: number; v: T.Vector3; spin: number; roll: number; floor: number }>()
+export function strikeEscort(car:TrafficWithPath,origin:T.Vector3){
+  if(!car.root.visible || !car.root.userData.convoy || wrecks.has(car.root))return false
+  wreckCar(car,origin,T.MathUtils.clamp(state.speed*.65,22,46))
+  return true
+}
+function wreckCar(car: (typeof fleet)[number], origin = pos, severity = 26) {
   if (wrecks.has(car.root)) return
   const p = car.root.position
-  const v = p.clone().sub(origin).setY(0).normalize().multiplyScalar(13)
-  v.y = 5
-  wrecks.set(car.root, { age: 0, v })
+  const m = collisionMotion(car.root.rotation.y, car.speed, p.x-origin.x, p.z-origin.z,
+    severity, car.root.userData.length ?? 2.4)
+  const v = new T.Vector3(m.x,m.lift,m.z)
+  wrecks.set(car.root, { age: 0, v, spin:m.spin, roll:m.roll, floor:p.y })
+  if(severity>=19 && canBurn(p)){
+    fires.ignite(car.root,p)
+    if (Math.max(Math.abs(p.x),Math.abs(p.z)) <= 110) response.dispatch(p.x,p.z)
+  }
+  car.root.userData.hazards = true
+  car.root.userData.braking = false
+  serviceBrake(car.root,false)
   car.rigid!.setEnabled(false)
   fx.burst(p)
   heat.wrecks++
@@ -1157,13 +1356,51 @@ function slide(car: (typeof fleet)[number], dt: number) {
   if (!w) return false
   const p = car.root.position
   w.age += dt
-  w.v.y -= 15 * dt
+  w.v.y -= 9.81 * dt
+  // Sweep the leading edge against fixed walls so the car cannot glide
+  // through a shop after its normal lane controller has been disabled.
+  const speed = Math.hypot(w.v.x,w.v.z)
+  if (speed > .8 && p.distanceToSquared(pos)<100**2) {
+    const dx=w.v.x/speed, dz=w.v.z/speed
+    const yaw = car.root.rotation.y
+    const reach = Math.abs(dx*Math.sin(yaw)+dz*Math.cos(yaw))*(car.root.userData.length??2.4)
+      + Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))
+    const ray = new R.Ray({x:p.x,y:p.y+.85,z:p.z},{x:dx,y:0,z:dz})
+    const wall = world.castRayAndGetNormal(ray, reach+speed*dt, false, R.QueryFilterFlags.ONLY_FIXED)
+    if (wall) {
+      const n=wall.normal
+      const normalSpeed=n.x*w.v.x+n.z*w.v.z
+      if(normalSpeed<-.3){
+        w.v.x=(w.v.x-1.31*normalSpeed*n.x)*.77
+        w.v.z=(w.v.z-1.31*normalSpeed*n.z)*.77
+        w.spin*= -.46
+        const site = locations.get(wall.collider.handle)
+        if (heat.free && !trip.map && site?.kind === 'tower' && !ruins.has(site.id) &&
+            normalSpeed < -9 && Math.abs(n.y) < .25) {
+          const contact = new T.Vector3(p.x+dx*wall.timeOfImpact,p.y+.85,p.z+dz*wall.timeOfImpact)
+          const outward = new T.Vector3(n.x,n.y,n.z)
+          const mass = Math.min(2.4, (car.root.userData.length ?? 2.4)/2.4)
+          const energy = (normalSpeed ** 2 - 81) * mass * .85
+          const total = (stress.get(site.id) ?? 0) + energy
+          stress.set(site.id,total)
+          glass.chip(contact,outward,-normalSpeed)
+          fx.burst(contact)
+          const ratio = loadSupport(site,contact,energy,total)
+          if (ratio >= 1) breakSite(site,contact)
+          else weaken(site,contact,outward,ratio,fx.time())
+        } else if(normalSpeed< -6)fx.burst(p)
+      }
+    }
+  }
   p.addScaledVector(w.v, dt)
-  if (p.y < 0) {
-    p.y = 0
-    w.v.y *= -0.28
-    w.v.x *= 0.91
-    w.v.z *= 0.91
+  if (p.y <= w.floor) {
+    p.y = w.floor
+    w.v.y = w.v.y < -1.2 ? -w.v.y * .23 : 0
+    const friction = 8.2 - climate.wetness.value * 3.35
+    const retain = Math.max(0, 1 - dt * friction / Math.max(.01,Math.hypot(w.v.x,w.v.z)))
+    w.v.x *= retain
+    w.v.z *= retain
+    w.spin *= Math.exp(-dt*1.94)
   }
   // Momentum transfers to a second car or a patrol caught in the slide.
   if (heat.free && w.age > 0.11 && w.age < 1.5 && w.v.lengthSq() > 54) {
@@ -1184,18 +1421,72 @@ function slide(car: (typeof fleet)[number], dt: number) {
         break
       }
   }
-  car.root.rotation.y += Math.max(0, 4 - w.age * 3) * dt
-  car.root.rotation.z = 0.5 * Math.sin(w.age * 6) * Math.max(0, 1 - w.age * 0.68)
+  car.root.rotation.y += w.spin * dt
+  car.root.rotation.z = w.roll * Math.sin(w.age * 7) * Math.exp(-w.age * 2.5)
   if (w.age > 5 && (p.distanceTo(pos) > 90 || w.age > 24)) {
+    fires.forget(car.root)
     wrecks.delete(car.root)
+    car.root.userData.hazards = false
     car.root.rotation.z = 0
     if ('street' in car) {
       car.street = Infinity
+      car.restart = 0
+      car.speed = car.cruise
       car.root.rotation.y = (car.horizontal ? -Math.PI / 2 : Math.PI) + (car.dir === 1 ? 0 : Math.PI)
     } else car.s = (car.s + 245) % span
     return false
   }
   return true
+}
+function cityDamage() {
+  return heat.free && !trip.map && trip.stage < 0 && !heat.mission && !chaos.active &&
+    !paradise.active && !track.active && !rush.active && !outbreakLive() && !activeRun() && !adrenaline.active
+}
+function canBurn(p:T.Vector3){
+  return heat.free && !trip.map && !track.active && !rush.active && !outbreakLive()
+    && (Math.max(Math.abs(p.x),Math.abs(p.z))<=110 || (cityDamage() && p.x < shore && p.distanceToSquared(pos)<125**2)) && p.y<4
+}
+function blast(p:T.Vector3,vehicle:boolean){
+  fx.burst(p,true)
+  pedestrians.alarm(p.x,p.z)
+  state.shake=Math.max(state.shake,.23*Math.max(0,1-p.distanceTo(pos)/38))
+  if(vehicle || cityDamage()){
+    for(const a of traffic){
+      if(!a.root.visible||wrecks.has(a.root)||a.root.position.distanceToSquared(p)>(vehicle ? 8 : 6.5)**2)continue
+      wreckCar(a,p,20)
+    }
+  }
+  if (Math.max(Math.abs(p.x),Math.abs(p.z)) > 110) return
+  for(const parcel of parcels.values()){
+    const {site,shapes}=parcel
+    if(site.kind!=='tower'||ruins.has(site.id))continue
+    const block=shapes[0]?.parent()
+    if(!block)continue
+    for(const [side,[nx,nz]] of faces.entries()){
+      const dx=p.x-site.x,dz=p.z-site.z
+      const depth=dx*nx+dz*nz-front,along=dx*nz-dz*nx
+      if(Math.abs(depth)>8||Math.abs(along)>17||!frontFace(site.x,site.z,side))continue
+      const mask=shatter(site.id,side,along,vehicle?4.9:5.2)
+      if(!mask)continue
+      groundFloor(parcel,block)
+      const normal=new T.Vector3(nx,0,nz)
+      for(let i=1;i<8;i++)if(mask&(1<<i)){
+        const offset=(i-4)*bayWidth
+        const point=new T.Vector3(site.x+nx*front+nz*offset,1.4,site.z+nz*front-nx*offset)
+        glass.opening(point,normal,bayWidth)
+        glass.burst(point,normal,19,bayWidth)
+      }
+      if(vehicle)fires.ignite(site.id,new T.Vector3(p.x-nx*(depth-.86),1.18,p.z-nz*(depth-.86)))
+    }
+  }
+}
+function warnSupport({point,normal,stage}: {point:T.Vector3;normal:T.Vector3;stage:number}) {
+  if (point.distanceToSquared(pos) > 130 ** 2) return
+  const crack = point.clone()
+  crack.y += stage * .68
+  glass.chip(crack, normal, 15 + stage * 9)
+  fx.burst(crack)
+  state.shake = Math.max(state.shake, .036 * stage * Math.max(0, 1 - point.distanceTo(pos)/38))
 }
 function breakSite(site: Site, hit?: T.Vector3) {
   if (!collapse(site)) return
@@ -1310,7 +1601,7 @@ function advanceShock(dt: number) {
   for (const u of units)
     if (u.active && crossed(u, u.root.position.distanceTo(o))) {
       fx.burst(u.root.position)
-      disableUnit(u, o)
+      disableUnit(u, o, 33)
     }
   for (const c of flying) if (c.visible && crossed(c, c.position.distanceTo(o))) smashCraft(c)
   if (strip.root.visible && crossed(strip, strip.root.position.distanceTo(o))) strip.root.visible = false
@@ -1321,6 +1612,7 @@ function advanceShock(dt: number) {
   }
 }
 export function pulse() {
+  if (stripRun.crew>=0) return false
   if (heistDrive.below || dive.active || !heat.free || heat.cooldown > 0 || state.damage >= 100)
     return false
   collisionBlocks()
@@ -1329,6 +1621,10 @@ export function pulse() {
   if (vault.phase === 'intercept' && !over) {
     heat.cooldown = 0.65
     return true
+  }
+  if (airSupport.root.visible) {
+    airSupport.interrupt()
+    heat.airLock = false
   }
   if (taking) crime(Math.max(0, 140 - heat.points), 0)
   if (over) {
@@ -1341,6 +1637,14 @@ export function pulse() {
   const extra = boostLevel(0) * 4 + (over ? 27 : 0)
   heat.cooldown = 5 - 0.38 * boostLevel(0)
   heat.noise = 1
+  if (cityDamage() && !steering.baySprint && pos.x > 733 && pos.y < 6) {
+    const road = nearest(pos.x, pos.z)
+    if (road.dist < 13 && fractureDeck(road.s)) {
+      crime(44)
+      fx.burst(at(road.s, 9, 0.5), true)
+      fx.burst(at(road.s, -9, 0.5), true)
+    }
+  }
   lightTank(pos, 39 + extra)
   blastBasin(pos, 39 + extra)
   tuneCrystal(pos)
@@ -1399,7 +1703,7 @@ function patrol(dt: number) {
     body.setLinvel({ x: 0, y: 0, z: 0 }, true)
   }
   for (const { unit: u, rigid } of patrols) {
-    if (paradise.active && u.active && u.root.position.y < 1.5 && u.root.position.x > 733) {
+    if (u.active && u.root.position.y < 1.5 && u.root.position.x > 733) {
       const road = nearest(u.root.position.x, u.root.position.z)
       if (road.dist < 12 && gap(road.s)) {
         u.active = u.root.visible = false
@@ -1424,18 +1728,52 @@ function patrol(dt: number) {
 }
 function ai(dt: number) {
   patrol(dt)
+  trafficLighting.litCars.value=0
+  if (!death.active && !trip.map && !paradise.active && pos.x > 733) {
+    for (const b of spans) if (b.age >= 0 && b.age < delay && at(b.center).distanceToSquared(pos) < 85 ** 2)
+      heat.warning = 'Bridge failing · Fly now · ' + (delay - b.age).toFixed(1) + 's'
+  }
+  clearSignals()
   if (trip.map) return
+  const alert = crossingAlert()
+  if (!alert) evacuationSent = false
+  if (alert && !evacuationSent && Math.hypot(pos.x,pos.z)<125) {
+    response.dispatch(-42,7,true)
+    evacuationSent = response.evacuation
+  }
+  if (response.evacuation && !cityDamage()) response.clear()
+  response.update(dt,pos)
+  fires.tick(dt,response.nozzle,blast)
+  if (heat.level || heat.mission) for (const u of units) {
+    if (!u.active || !u.root.visible || u.wings.visible) continue
+    const q = u.root.position
+    broadcast(q.x,q.y,q.z,u.root.rotation.y,u.speed,u.lamps[0].visible,q.distanceToSquared(pos))
+  }
   for (const a of bayTraffic) {
     if (slide(a, dt)) continue
     const r = a.rigid!,
       prev = a.s,
       dir = a.lane < 0 ? -1 : 1
-    a.s = (a.s + dir * a.speed * dt + span) % span
+    let room = bridgeClearance(a.s, dir)
+    if (room < 140) {
+      for (const other of bayTraffic) {
+        const ahead = (other.s - a.s) * dir
+        if (other.lane === a.lane && ahead > 0 && !wrecks.has(other.root))
+          room = Math.min(room, Math.max(0, ahead - 8))
+      }
+    }
+    const rate = Math.min(a.speed, Math.sqrt(9 * room))
+    if (a.root.userData.braking !== (rate < a.speed)) {
+      a.root.userData.braking = rate < a.speed
+      serviceBrake(a.root, rate < a.speed)
+    }
+    a.s = (a.s + dir * Math.min(room, rate * dt) + span) % span
     const p = a.root.position.copy(at(a.s, a.lane))
     a.root.rotation.y = highway[Math.round(a.s / unit)].angle + (dir < 0 ? Math.PI : 0)
     a.root.visible =
       !paradise.active &&
-      !steering.baySprint &&
+      (!steering.baySprint || !!a.root.userData.convoy) &&
+      !gap(a.s) &&
       p.distanceToSquared(pos) < 440 ** 2 &&
       a.s > 7 &&
       a.s < span - 7
@@ -1449,7 +1787,7 @@ function ai(dt: number) {
     r.setNextKinematicRotation(a.root.quaternion)
   }
 
-  advanceSignals(dt)
+  advanceSignals(dt, alert)
   traffic.forEach((a, i) => {
     if (slide(a, dt)) return
     const { horizontal: h, dir: d, root, rigid } = a
@@ -1457,40 +1795,96 @@ function ai(dt: number) {
     const center = h ? pos.x : pos.z,
       p = root.position
     let along = h ? p.x : p.z
-    const across = street + (h ? 1 : -1) * d * (i % 3 || i === 6 ? 7.55 : 2.5)
+    const nominal = street + (h ? 1 : -1) * d * (i % 3 || i === 6 ? 7.55 : 2.5)
+    const current=h?p.z:p.x
+    const bypass=response.lane(h,d,street,along,nominal)
+    const urgency=street===a.street && bypass===nominal && !wrecks.has(root)
+      ? rearSiren(h,d,along,nominal,p.y,a.speed) : 0
+    // Stay in the original lane and inside the kerb. Dispatch diversions
+    // and occupied crossings take precedence over the shoulder manoeuvre.
+    const clearance=root.userData.length>3 ? .62 : .96
+    const desired=bypass+Math.sign(nominal-street)*urgency*clearance
+    // Bound lateral motion when a road closes or reopens around an existing car.
+    let across=street===a.street?current+clamp(desired-current,-dt*3.6,dt*3.6):nominal
     const signal = street === 0 && along * d < 0 && along * d >= -grid ? centralLight(h) : lightFor(h)
     const length = root.userData.length ?? 2.4
     const line = ((grid - ((d * along) % grid)) % grid) - 15 - length
-    // Vehicles already in the junction clear it on amber.
+    const rain = climate.precipitation.value
+    const heavy = length > 3
+    const stopDistance = a.speed * .36 + a.speed ** 2 / ((heavy ? 7 : 9.2) * (1 - .28 * rain))
+    // Only commit to the amber when a comfortable stop is no longer possible.
     let gap =
-      (signal === 'red' || (signal === 'amber' && line > a.speed * 0.87)) && line >= 0 ? line : Infinity
+      (signal === 'red' || (signal === 'amber' && line >= stopDistance)) && line >= 0 ? line : Infinity
+    let room = Infinity
     for (const other of traffic) {
       if (
         other === a ||
         !other.root.visible ||
         other.horizontal !== h ||
         other.dir !== d ||
-        other.street !== street
+        other.street !== street || wrecks.has(other.root)
       )
         continue
       const q = other.root.position
-      if (Math.abs((h ? q.z : q.x) - across) > 0.25) continue
+      const adjacent=h?q.z:q.x
       const headway = ((h ? q.x : q.z) - along) * d
-      if (headway > 0)
-        gap = Math.min(gap, Math.max(0, headway - length - (other.root.userData.length ?? 2.4) - 1.7))
+      if(desired!==nominal && Math.abs(adjacent-desired)<2.4 &&
+         Math.abs(adjacent-current)>2.3 && Math.abs(headway)<length+(other.root.userData.length??2.4)+2){
+        across=current
+        gap=0
+      }
+      if (Math.abs(adjacent - across) > 2.35) continue
+      if (headway > 0) {
+        const clear = Math.max(0, headway - length - (other.root.userData.length ?? 2.4) - 1.7)
+        gap = Math.min(gap, clear)
+        if (other.speed < 2) room = Math.min(room, clear)
+      }
     }
     if (!state.flying && Math.abs((h ? pos.z : pos.x) - across) < 1.95) {
       const headway = ((h ? pos.x : pos.z) - along) * d
-      if (headway > 0) gap = Math.min(gap, Math.max(0, headway - length - 4.3))
+      if (headway > 0) {
+        const clear = Math.max(0, headway - length - 4.3)
+        gap = Math.min(gap, clear)
+        if (Math.abs(state.speed) < 2) room = Math.min(room, clear)
+      }
     }
-    if (heat.level || heat.mission)
-      for (const u of units)
-        if (u.active && u.root.position.y < 2) {
-          const q = u.root.position
-          const dist = ((h ? q.x : q.z) - along) * d
-          if (dist > 0 && Math.abs((h ? q.z : q.x) - across) < 2.3)
-            gap = Math.min(gap, Math.max(0, dist - 6))
-        }
+    const harbourGap = !h && street === 640 ? quayClearance(along + d * length, d, gantries) : Infinity
+    const flood = floodGap(h,d,street,along+d*length)
+    let incident = Number.isFinite(harbourGap) || flood < stopDistance + 9
+    room = Math.min(room, harbourGap, flood)
+    if (failures.size) for (const f of failures.values()) {
+      const s = f.site
+      const ahead = ((h ? s.x : s.z) - along) * d
+      const edge = Math.abs((h ? s.z : s.x) - across) - (h ? s.depth ?? s.radius : s.radius)
+      if (edge > 13 || ahead <= 0 || ahead > 85) continue
+      const extent = h ? s.radius : s.depth ?? s.radius
+      room = Math.min(room,Math.max(0,ahead-extent-length-6))
+      incident = true
+    }
+    for (const [vehicle, wreck] of wrecks) {
+      const q = vehicle.position
+      if (q.y > 2 || !vehicle.visible || wreck.floor > 1) continue
+      const ahead = ((h ? q.x : q.z) - along) * d
+      const reach = vehicle.userData.length ?? 2.4
+      const side = Math.abs(h ? Math.cos(vehicle.rotation.y) : Math.sin(vehicle.rotation.y))
+      if (ahead <= 0 || ahead > 65 || Math.abs((h ? q.z : q.x)-across) > 2.2 + side*reach) continue
+      room = Math.min(room, Math.max(0,ahead-length-reach-2))
+      incident = true
+    }
+    gap = Math.min(gap, boxGap(line, room, length),
+      pedestrians.streetUsers.clearance(h,d,along + d*length,across))
+    let yielding = urgency>.08
+    for (const q of signals) {
+      if (Math.abs(q.y - p.y) > 2) continue
+      const dist = ((h ? q.x : q.z) - along) * d
+      if (dist > 0 && Math.abs((h ? q.z : q.x) - across) < 2.3)
+        gap = Math.min(gap, Math.max(0, dist - length - 3.6))
+      const hold = crossingGap(q, h, d, along, across, length, a.speed)
+      if (hold < gap) {
+        yielding = true
+        gap = hold
+      }
+    }
     // Marshalled crossings on a timed run hold cars outside the avenue.
     const timedStreet = rush.active ? course().street : 0
     const marshalled = chaos.wanted || steering.reserveLane || (rush.active && rush.route !== 2)
@@ -1502,22 +1896,32 @@ function ai(dt: number) {
     // Stop at the SkyRail bus bay, holding the vehicles behind it.
     if (root.name === 'bus' && !h && street === -320 && d < 0 && elapsed % 24 < 12 && along >= -338)
       gap = Math.min(gap, along + 338)
-    const rain = climate.precipitation.value
-    const cruise = a.cruise * (peak ? 0.83 : 1) * (1 - 0.17 * rain)
-    const desired = Math.min(cruise, Math.sqrt((10 - 2 * rain) * gap), gap / (0.82 + 0.52 * rain))
-    a.speed = Math.min(desired, a.speed + dt * 3.3)
-    root.userData.braking = desired < cruise - 0.25
+    const inSurge = p.y < .3 && floodDepth(p.x,p.z) > .18
+    const cruise = (inSurge ? .32 : 1) * (1-.48*urgency) * a.cruise * (peak ? 0.83 : 1) * (1 - 0.17 * rain)
+    const previous = a.speed
+    if (gap < .14 && previous < .22) a.restart = .28 + (i % 5) * .078 + (heavy ? .23 : 0)
+    else a.restart = Math.max(0,a.restart-dt)
+    a.speed = a.restart > 0 ? 0 : approach(previous,gap,cruise,rain,dt,heavy)
+    root.userData.braking = a.speed < previous - .05*dt || a.speed < .4
+    root.userData.yielding = yielding
+    root.userData.hazards = inSurge || yielding || incident && (a.speed < 1 || Math.min(flood, harbourGap) < stopDistance)
+    serviceBrake(root,root.userData.braking)
     along += Math.min(gap, a.speed * dt) * d
     let jump = street !== a.street || Math.abs(center - along) > 238
     if (jump) {
+      a.restart = 0
       const range = peak ? 185 : 228
       along = street !== a.street ? center + a.offset : center + Math.sign(center - along) * range
       if (Math.abs(along - center) < 28) along += 50
       if (street === 0 && Math.abs(along) < 26) along = -d * 33
       a.street = street
+      across=response.lane(h,d,street,along,nominal)
     }
 
-    p.set(h ? along : across, 0, h ? across : along)
+    const upper = h && street===-320 && Math.abs(across+320)<5
+    p.set(h ? along : across, upper ? linkHeight(along) : 0, h ? across : along)
+    root.rotation.order="YXZ"
+    root.rotation.x=upper ? Math.atan(d*linkSlope(along)) : 0
     const reserved =
       marshalled && !h && (rush.active ? street === timedStreet && d === -1 : Math.abs(across - 2.55) < 2)
     root.visible =
@@ -1530,9 +1934,10 @@ function ai(dt: number) {
       !outbreakLive() &&
       !steering.circuit &&
       !(heat.free && !h && street === avenue && d === -1 && along >= 300 && along < 1800) &&
-      !(chaos.wanted && Math.abs(p.x) < 14) &&
+      !((hunt.active || chaos.wanted) && Math.abs(p.x) < 14) &&
+      !(freight.active && !h && street===640 && d===-1) &&
       !reserved &&
-      p.x < 646 &&
+      p.x < (h ? 646 : shore - 1.5) &&
       Math.max(Math.abs(p.x), Math.abs(p.z)) < edge
     if (rigid!.isEnabled() !== root.visible) rigid!.setEnabled(root.visible)
     if (jump || (root.visible && p.distanceToSquared(rigid!.translation() as T.Vector3) > 16)) {
@@ -1541,16 +1946,16 @@ function ai(dt: number) {
     }
     rigid!.setNextKinematicTranslation(p)
   })
+  if(!heistDrive.below)collectLights(fleet,pos,mobile?2:4)
 }
-const pedestrians = crowd(scene),
-  headlights = beams(scene),
+const headlights = beams(scene),
   fleet = [...traffic, ...bayTraffic]
 let elapsed = 0
 let pitchRate = 0,
   rollRate = 0,
   heave = 0
 export function tyreGrip(speed: number) {
-  return state.flying ? 1 : contactGrip(speed,pos.x,pos.z,state.yaw)
+  return state.flying ? 1 : contactGrip(speed,pos.x,pos.z,state.yaw)*squall.grip
 }
 function resistance(speed: number, drifting: boolean) {
   return speed * (0.022 + 0.0017 * speed + (drifting ? 0.19 : 0))
@@ -1617,7 +2022,7 @@ function locateImpact(delta: T.Vector3, incoming: T.Vector3) {
               ? 'Rockfall'
               : 'Structure')
         site.building = !!wall
-        if (wall && wall !== 'Rock') {
+        if (wall && wall !== 'Rock' && other.shapeType() === R.ShapeType.Cuboid) {
           const p = other.translation(),
             h = other.halfExtents()!
           if (Math.abs(contactNormal.x) > 0.8) site.point.x = p.x + Math.sign(contactNormal.x) * h.x
@@ -1647,6 +2052,12 @@ function locateImpact(delta: T.Vector3, incoming: T.Vector3) {
     site.speed = Math.round(delta.length() * 3.6)
     fx.burst(site.point)
     if (delta.length() > 12) beginShot('traffic', local.x, site.point)
+    return false
+  }
+  const cargo = cargoBodies.indexOf(hit.parent()!)
+  if (cargo >= 0) {
+    site.kind = 'Freight'
+    if (delta.length() > 25) dropGantry(gantries[cargo])
     return false
   }
   const dock = dockColliders.get(hit.handle)
@@ -1698,6 +2109,12 @@ function locateImpact(delta: T.Vector3, incoming: T.Vector3) {
       if (paneHit) {
         const parcel = parcels.get(place.id)!
         groundFloor(parcel, hit.parent()!)
+        if(severity>=12 && canBurn(site.point)){
+          const source=site.point.clone().addScaledVector(normal,.86)
+          source.y=1.18
+          fires.ignite(place.id,source)
+          response.dispatch(source.x,source.z)
+        }
         site.kind = 'Glass breach'
         site.shattered = true
         // The inner wall can be reached within the first camera shake.
@@ -1744,8 +2161,10 @@ function locateImpact(delta: T.Vector3, incoming: T.Vector3) {
       (armoured() ? 4 : 1)
     const total = (stress.get(place.id) ?? 0) + energy
     stress.set(place.id, total)
-    const limit = tower ? 2100 + Math.min(place.h, 150) * 8 : 31 * 31 - 12 * 12
-    if (total >= limit && !paneHit) {
+    const ratio = tower ? loadSupport(place,site.point,energy,total) : total / (31 * 31 - 12 * 12)
+    if (tower && heat.free && !trip.map && verticalWall && !paneHit && !site.side && site.point.y < 14)
+      weaken(place,site.point,normal,ratio,fx.time())
+    if (ratio >= 1 && !paneHit) {
       site.kind = 'Breakthrough'
       breakSite(place, site.point)
       return true
@@ -1770,7 +2189,7 @@ function locateImpact(delta: T.Vector3, incoming: T.Vector3) {
     if (u) {
       if (delta.length() > 10) {
         fx.burst(u.root.position)
-        disableUnit(u, pos)
+        disableUnit(u, pos, delta.length())
         beginShot('patrol', local.x, u.root.position)
         site.kind = 'Patrol disabled'
         return true
@@ -1779,7 +2198,7 @@ function locateImpact(delta: T.Vector3, incoming: T.Vector3) {
       const car = fleet.find((item) => item.rigid?.handle === parent.handle)
       if (car && delta.length() > 13) {
         if (delta.length() > 18) beginShot('traffic', local.x, car.root.position)
-        wreckCar(car)
+        wreckCar(car, pos, delta.length())
         return true
       }
       if (car) crime(4)
@@ -1787,6 +2206,7 @@ function locateImpact(delta: T.Vector3, incoming: T.Vector3) {
   }
   return false
 }
+function freightAccident(){dropGantry(gantries[1],false)}
 function simulate(dt: number) {
   power.left = Math.max(0, power.left - dt)
   power.cooldown = Math.max(0, power.cooldown - dt)
@@ -1806,6 +2226,7 @@ function simulate(dt: number) {
     (activePower(1) ||
       activePower(12) ||
       activePower(15) ||
+      activePower(16) ||
       activePower(5) ||
       activePower(8) ||
       (activePower(9) && state.flying) ||
@@ -1835,7 +2256,7 @@ function simulate(dt: number) {
       (collider, at) => {
         const u = forces.get(collider.parent()?.handle ?? -1)
         if (!u?.active || u.speed < 5) return false
-        disableUnit(u, at)
+        disableUnit(u, at, u.speed)
         return true
       },
     )
@@ -1931,25 +2352,29 @@ function simulate(dt: number) {
   const v = body.linvel(),
     s = state
   const wreck = s.damage >= 100
-  const throttle = wreck ? 0 : +keys.has('KeyW'),
-    brake = +keys.has('KeyS')
+  const staged = stripRun.countdown>0 || stripRun.showcase>0
+  const throttle = wreck || staged ? 0 : +keys.has('KeyW'),
+    brake = staged ? 0 : +keys.has('KeyS')
   const old = -Math.sin(s.yaw) * v.x - Math.cos(s.yaw) * v.z
   const sp = Math.abs(old)
   if (!trainLive() && !outbreakLive() && heat.free && !rush.active && !track.active) trialStep(dt, pos, s)
   const pass = !trip.map && onRidge(pos.x, pos.z)
-  const apron = !trip.map && onPad(pos.x, pos.z) && pos.y > pad.y - 1
-  const base = heistDrive.below
+  const apron = !trip.map && (onPad(pos.x, pos.z)||onRunway(pos.x,pos.z)) && pos.y > pad.y - 1
+  const link = trip.map ? 0 : deckAt(pos.x,pos.y,pos.z)
+  const base = roof.active ? floorY : heistDrive.below
     ? depth
     : apron
       ? pad.y
       : pass
         ? ridge(pos.z).y
-        : elevation(trip.map, pos.x)
-  const grounded = !s.flying && stunt.index < 0 && !wreck && pos.y < base + 0.15
-  const handbrake = grounded && keys.has('Space') && old > 6
+        : link || elevation(trip.map, pos.x)
+  const grounded = !s.flying && !roof.duration && stunt.index < 0 && !wreck && pos.y < base + 0.15
+  if(burnout.locked && brake && !throttle)pickupHold=true
+  burnout.step(dt,grounded && !staged && !chaos.emp && !sinking.active,Math.hypot(v.x,v.z),!!throttle,!!brake)
+  const handbrake = grounded && !roof.active && keys.has('Space') && old > 6
   s.boost =
     !chaos.emp &&
-    !stunt.duration &&
+    !stunt.duration && !roof.duration &&
     (surge || (!s.folded && !wreck && keys.has('ShiftLeft') && s.fuel > 0.5 && old > 1))
   s.fuel = clamp(
     s.fuel +
@@ -1960,7 +2385,7 @@ function simulate(dt: number) {
     0,
     100,
   )
-  s.steer = T.MathUtils.damp(s.steer, +keys.has('KeyA') - +keys.has('KeyD'), 8, dt)
+  s.steer = T.MathUtils.damp(s.steer, staged ? 0 : +keys.has('KeyA') - +keys.has('KeyD'), 8, dt)
   const normalTurn =
     ((activePower(14) ? 1.27 : 1) *
       model.turn *
@@ -1971,13 +2396,16 @@ function simulate(dt: number) {
     !trip.map && heat.free && !rush.active && !track.active && grounded
       ? boroughAt(pos.x, pos.z)
       : undefined
+  const gravelPath=pass && trailLane(pos.x,pos.z)
   const grip =
+    (gravelPath?.78:1)*
     (region?.id === 2 ? 0.78 : region?.id === 4 ? 0.86 : 1) *
     (basin.loose ? 0.65 : basin.gravel ? 0.84 : 1) *
     trial.grip *
-    (trip.map === 2 ? 0.73 : trip.map ? (theme?.grip ?? 1) : 1) * (grounded ? tyreGrip(sp) : 1) *
+    (trip.map === 2 ? 0.73 : trip.map ? (theme?.grip ?? 1) : 1) * (grounded ? tyreGrip(sp)*tyres.grip : 1) *
     (1 + boostLevel(3) * 0.044) *
-    (activePower(14) ? 1.4 : 1)
+    (activePower(14) ? 1.4 : activePower(16) ? 1.25 : 1)
+  const swing=burnout.swing(dt,s.steer,grip)
   const turn = rotation(
     dt,
     normalTurn,
@@ -1991,11 +2419,11 @@ function simulate(dt: number) {
     grounded,
   )
   secondaryHit = Math.max(0, secondaryHit - dt)
-  if (!stunt.duration) s.yaw += impactSpin * dt
+  if (!stunt.duration && !roof.duration) s.yaw += (impactSpin + (grounded ? tyres.pull*clamp(old/16,-1,1) : 0)) * dt
   impactSpin *= Math.exp(-dt * (s.flying ? 4.6 : 5.8))
   s.drift = handling.loose > 0.08
-  if (!stunt.duration)
-    s.yaw += (turn + (strip.flat > 0 && !s.flying ? 0.115 * Math.min(1, sp / 12) : 0)) * dt
+  if (!stunt.duration && !roof.duration)
+    s.yaw += (swing + (burnout.locked ? 0 : turn) + (strip.flat > 0 && !s.flying ? 0.115 * Math.min(1, sp / 12) : 0)) * dt
   // Follow the local tangent and hold the nearest lane while the player isn't steering.
   let assist = 0
   if (
@@ -2020,13 +2448,14 @@ function simulate(dt: number) {
   if (pass && steering.assisted && grounded && !s.drift && old > 1) {
     const direction = Math.cos(s.yaw) > 0 ? 1 : -1
     const look = clamp(old * 0.55, 10, 23)
-    const x = ridge(pos.z - direction * look).x
+    const ahead=pos.z-direction*look
+    const x = ridge(ahead).x+(gravelPath?trailOffset(ahead):0)
     const delta = Math.atan2(pos.x - x, direction * look) - s.yaw
     s.yaw += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 8) * (1 - Math.abs(s.steer))
   }
   // Settle the heading after a lane change without steering toward the gold zone.
   if (
-    (rush.active || outbreakLive() || (paradise.active && paradise.blackout)) &&
+    (stripRun.crew>=3 || roof.active || invasion.active || hunt.active || rush.active || outbreakLive() || (paradise.active && paradise.blackout)) &&
     steering.assisted &&
     !s.drift &&
     !stunt.duration &&
@@ -2084,25 +2513,32 @@ function simulate(dt: number) {
     wreck || s.folded
       ? 0
       : (old < -0.4 ? 19 : (11 * model.accel + garage.levels[0] * 0.85) * (1 - s.damage * 0.006)) *
-          throttle *
+          (grounded && brake && old>=0 ? 0 : throttle) *
           reserve *
           launch -
         (old > 0.4 ? 22 * grip * reserve : 6) * brake
   const accel =
     drive +
-    (grounded && sp > 0.8 ? 9.81 * sin * slope(trip.map, pos.x) : 0) -
-    (trial.drag + (basin.loose ? 0.14 : 0)) * forward -
+    (grounded && sp > 0.8 ? 9.81 * sin * (link ? linkSlope(pos.x) : slope(trip.map, pos.x)) : 0) -
+    (trial.drag + (grounded ? tyres.drag + squall.drag : 0) + (basin.loose ? 0.14 : 0)) * forward -
     (strip.flat > 0 && !s.flying ? forward * 0.78 : 0) +
     (chaos.emp ? -forward * 0.32 : surge ? 27 : s.boost ? 15 : 0) -
     Math.sign(forward) * resistance(Math.abs(forward), handbrake)
   // Keep the car stopped through the pickup confirmation until the pedal is released.
   if (!brake || throttle || s.flying) pickupHold = false
   else if (s.stopAssist && old >= -0.1 && old <= 0.42) pickupHold = true
-  let speed = pickupHold
+  let speed = burnout.locked || pickupHold
     ? 0
     : wreck
       ? forward * Math.exp(-5 * dt)
-      : clamp(forward + accel * dt, -13, surge ? 111 : Math.max(94, forward - dt * 6))
+      : clamp(forward + (accel + 8*burnout.launch*grip) * dt, -13, surge ? 111 : Math.max(94, forward - dt * 6))
+  // Bridge lane assist eases off for bends. Manual steering retains full throttle.
+  if((meteor.active||raid.active||death.active) && assist>.8 && forward>38){
+    const path=nearest(pos.x,pos.z)
+    const bend=highway[Math.min(count,Math.round((path.s+52)/unit))].angle-path.angle
+    const limit=58-20*Math.min(1,Math.abs(Math.sin(bend))*2)
+    speed=Math.min(speed,Math.max(limit,forward-16*dt))
+  }
   if (outbreakLive() && grounded && throttle && !brake && !s.boost) {
     const gap = pos.z - outbreak.bossZ
     const limit = outbreak.bossHP && gap > 0 && gap < 84 ? 13 : 34
@@ -2148,6 +2584,13 @@ function simulate(dt: number) {
   bankHitboxes(roll.angle)
   let vx = -sin * f + cos * lateralSpeed + trial.wind * dt,
     vz = -cos * f - sin * lateralSpeed
+  if(invasion.active && invasion.lock>0){
+    const drag=Math.exp(-dt*.72)
+    vx*=drag
+    vz*=drag
+  }
+  vx += squall.gustX * dt
+  vz += squall.gustZ * dt
   if (
     region?.id === 1 &&
     sp > 6 &&
@@ -2161,6 +2604,7 @@ function simulate(dt: number) {
       // Hand off just above the invisible road plane, keeping fall velocity.
       if (
         pos.x > 718 &&
+        !(pos.x < 728 && pos.z > -352.5 && pos.z < 21.5) &&
         islandHeight(pos.x, pos.z) < -17.5 &&
         Math.abs(pos.z) < 1955 &&
         (Math.abs(pos.z) < 660 || pos.x > 805) &&
@@ -2194,7 +2638,7 @@ function simulate(dt: number) {
         (activePower(9) ? 52 : 29) + 5 * boostLevel(1),
       )
     : 0
-  s.climb = s.folded
+  s.climb = invasion.active && invasion.lock>0 ? 11 : s.folded
     ? Math.max(-62, s.climb - (trip.map === 9 ? 3.2 : trip.map === 10 ? 5 : 9.81) * dt)
     : T.MathUtils.damp(s.climb, desired, 8, dt)
   if (!s.target && pos.y < base + 0.09) {
@@ -2213,7 +2657,30 @@ function simulate(dt: number) {
     vx *= scale
     vz *= scale
   }
-  const climb = stuntStep(
+  if (roof.exit) {
+    roof.display=Math.max(0,roof.display-dt)
+    if (!roof.display && (pos.y<floorY-6 || Math.abs(pos.x-roofStart.x)>310 || pos.z<900 || pos.z>1980)) resetRoof()
+  }
+  const roofRun = roof.active
+  if (roofRun) {
+    const airborne = !!roof.duration
+    if (airborne) { vx=roof.vx; vz=roof.vz }
+    const target = roofStep(pos.x,pos.z,vx,vz,dt,keys.has('Space'),keys.has('ShiftLeft') && s.fuel>=15)
+    s.climb=(target-pos.y)/dt
+    if (roof.exit) {
+      s.flying=true
+      s.target=floorY+26
+      pivot.rotation.set(0,0,0)
+    } else if (roof.reward) {
+      earn(roof.reward)
+      s.fuel=Math.min(100,s.fuel+30)
+      heave=-1.25
+      s.shake=.09
+    } else if (roof.duration && roof.air >= roof.duration*.19 && roof.air-dt < roof.duration*.19) {
+      beginShot('jump',roof.index ? -1 : 1)
+    }
+  }
+  const climb = roofRun ? undefined : stuntStep(
     pos.x,
     pos.y,
     pos.z,
@@ -2252,6 +2719,16 @@ function simulate(dt: number) {
   for (const c of wingBoxes) if (c.isEnabled() !== s.lift > 0.78) c.setEnabled(s.lift > 0.78)
   player.root.rotation.y = s.yaw
   body.setRotation(player.root.quaternion, true)
+  if(!trip.map && advanceSlide(dt,pos,pass && !s.flying))ridgeAlert.pending=true
+  chaseStep(dt,pos,s.speed,freightAccident)
+  if(burnout.locked){
+    // Sweep around the braked front axle (1.47 m ahead of the body).
+    // Feed the chord velocity to Rapier so obstacles still resist the slide.
+    const halfAngle=swing*dt*.5
+    const lateral=dt>0 ? 2*1.47*Math.sin(halfAngle)/dt : 0
+    vx=lateral*Math.cos(s.yaw-halfAngle)
+    vz=-lateral*Math.sin(s.yaw-halfAngle)
+  }
   body.setLinvel({ x: vx, y: s.climb, z: vz }, true)
   world.step()
   if (opponent.active) syncOpponent(world, body)
@@ -2259,8 +2736,9 @@ function simulate(dt: number) {
     p = body.translation()
   const oldZ = pos.z
   pos.set(p.x, heistDrive.below ? depth : Math.max(0, p.y), p.z)
-  if (!heistDrive.below && (trip.map || onRidge(p.x, p.z)) && !stunt.duration) {
-    const ground = trip.map ? elevation(trip.map, p.x) : ridge(p.z).y
+  const deck = trip.map ? 0 : deckAt(p.x,p.y,p.z)
+  if (!heistDrive.below && (trip.map || deck || link || onRidge(p.x, p.z)) && !stunt.duration) {
+    const ground = trip.map ? elevation(trip.map, p.x) : deck || (link ? 0 : ridge(p.z).y)
     if (!s.flying || p.y < ground) {
       pos.y = ground
       body.setTranslation(pos, true)
@@ -2296,7 +2774,7 @@ function simulate(dt: number) {
       }
     }
   }
-  s.speed = -sin * vel.x - cos * vel.z
+  s.speed = burnout.locked ? 0 : -sin * vel.x - cos * vel.z
   const impact = Math.hypot(vel.x - vx, vel.y - s.climb, vel.z - vz)
   if (roll.active && impact > 4) {
     roll.active = false
@@ -2364,7 +2842,12 @@ function simulate(dt: number) {
       (0.93 - garage.levels[2] * 0.12) *
       (impactSite.side ? 0.65 : 1)
     s.damage = Math.min(100, s.damage + damage * model.armor * (guard ? 0.09 : 1))
-    if (!guard) collide(vx - vel.x, dy, vz - vel.z, impulse, new T.Vector3(vx, vel.y, vz))
+    if (!guard) {
+      const incoming = new T.Vector3(vx, vel.y, vz)
+      if (track.active && impactSite.kind === 'Test tower')
+        recordContact(vx - vel.x, dy, vz - vel.z, impulse, incoming)
+      collide(vx - vel.x, dy, vz - vel.z, impulse, incoming)
+    }
     if (sinking.active) return
     const lateral = cos * (vx - vel.x) - sin * (vz - vel.z)
     pitchRate += (breach ? 0.18 : 1) * clamp(((vz - vel.z) * cos + (vx - vel.x) * sin) * 0.085, -3.4, 3.4)
@@ -2392,10 +2875,14 @@ function simulate(dt: number) {
       if (touchdown) beginShot('drop', 1)
       else if (impactSite.building) beginShot('wall', lateral)
     }
+    if (impulse >= 9 && p.y < 4 && !trip.map) {
+      pedestrians.alarm(p.x,p.z)
+      if(heat.free && !track.active && !outbreakLive() && !rush.active)response.dispatch(p.x,p.z)
+    }
     s.impact = impulse
     s.shake = breach ? 0.122 : 0.34
   }
-  if (paradise.active && !s.flying && p.x > 733 && !sinking.active) {
+  if (!trip.map && !s.flying && p.x > 733 && !sinking.active) {
     const road = nearest(p.x, p.z)
     if (road.dist < 13 && gap(road.s)) {
       plunge(vel.x * 0.24, vel.z * 0.24, false)
@@ -2416,24 +2903,68 @@ function simulate(dt: number) {
   }
   s.shake = Math.max(0, s.shake - dt)
   const b = player.body
-  const bank = grounded ? slope(trip.map, pos.x) : 0
+  const bank = grounded ? (deck ? linkSlope(pos.x) : slope(trip.map, pos.x)) : 0
   const grade =
     pass && !s.flying ? Math.atan((ridge(pos.z - cos).y - ridge(pos.z + cos).y) * 0.5) : -bank * sin
+  // Fit chassis attitude to the four remaining ride heights. Feed the
+  // spring targets so the shell settles over time and unloads in flight.
+  let sag=0, sideSag=0, axleSag=0
+  if (grounded) for(const w of player.wheels) {
+    const drop=.373*(1-(w.userData.radius ?? 1))+.065*Math.abs(w.rotation.z)
+    sag+=drop*.25
+    sideSag+=drop*Math.sign(w.position.x)*.26
+    axleSag+=drop*Math.sign(w.position.z)/6
+  }
   pitchRate +=
     dt *
-    (accel * 0.133 + s.climb * (s.folded ? 1.18 : 0.5) - (b.rotation.x - grade) * 110 - pitchRate * 13)
-  rollRate += dt * (-turn * f * 0.13 - (b.rotation.z - bank * cos) * 96 - rollRate * 12)
+    (accel * 0.133 + s.climb * (s.folded ? 1.18 : 0.5) - (b.rotation.x - grade - axleSag) * 110 - pitchRate * 13)
+  rollRate += dt * (-turn * f * 0.13 - (b.rotation.z - bank * cos + sideSag) * 96 - rollRate * 12)
   heave +=
     dt *
     ((Math.sin(p.x * 2 + p.z * 3) * 0.004 +
       Math.exp(-Math.abs(Math.abs(lane(p.z)) - 12)) * 0.021 -
-      b.position.y) *
+      b.position.y - sag) *
       150 -
       heave * 13)
   b.rotation.x += pitchRate * dt
   b.rotation.z += rollRate * dt
   b.position.y += heave * dt
   if (track.active) recordLab(s.speed, s.steer, s.boost, s.damage, track.broken, track.hit)
+}
+// Ground shocks follow the actual floor contacts. A single tower can
+// weaken a neighbour, but cascading failure needs accumulated damage.
+function transferLoads() {
+  if (!cityDamage()) return
+  for (const f of failures.values()) {
+    const source = f.site
+    if (source.kind !== 'tower' || f.waves >= 2 || f.landed < (f.waves ? 16 : 4)) continue
+    f.waves++
+    if (Math.hypot(pos.x-source.x, pos.z-source.z) > 125) continue
+    let target: Site | undefined
+    let best = 46
+    for (const { site } of parcels.values()) {
+      if (site.kind !== 'tower' || ruins.has(site.id)) continue
+      const dx = site.x - source.x, dz = site.z - source.z
+      const distance = Math.hypot(dx,dz)
+      if (!distance) continue
+      const separation = distance - source.radius - site.radius
+      const alignment = (dx*f.nx + dz*f.nz) / distance
+      const score = separation + (1-alignment)*4
+      if (score >= best) continue
+      best = score
+      target = site
+    }
+    if (!target) continue
+    const normal = new T.Vector3(source.x-target.x, 0, source.z-target.z).normalize()
+    const contact = new T.Vector3(target.x,1.2,target.z).addScaledVector(normal,target.radius)
+    const energy = Math.min(840, source.h * 7) * (1 - Math.max(0,best)/60)
+    const total = (stress.get(target.id) ?? 0) + energy
+    stress.set(target.id,total)
+    const ratio = loadSupport(target,contact,energy,total)
+    fx.stage(contact,normal.x,normal.z,.65)
+    glass.chip(contact,normal,17)
+    if (ratio >= .83) weaken(target,contact,normal,Math.min(.999,ratio),fx.time())
+  }
 }
 // A slab that has actually hit the street can knock down nearby fixtures or
 // throw a vehicle. Rapier resolves direct car contact and the rebound.
@@ -2445,9 +2976,10 @@ function slabImpact(point: T.Vector3, speed: number) {
       if (!ruins.has(s.id) && Math.hypot(s.x - point.x, s.z - point.z) < reach + s.radius) breakSite(s)
     }
   for (const car of fleet)
-    if (car.root.visible && car.root.position.distanceTo(point) < reach + 1.1) wreckCar(car, point)
+    if (car.root.visible && car.root.position.distanceTo(point) < reach + 1.1)
+      wreckCar(car, point, clamp(speed * 1.3, 12, 48))
   for (const u of units)
-    if (u.active && u.root.position.distanceTo(point) < reach + 1.1) disableUnit(u, point)
+    if (u.active && u.root.position.distanceTo(point) < reach + 1.1) disableUnit(u, point, speed*1.3)
   const dist = pos.distanceTo(point)
   if (dist < reach + 5) {
     const force = Math.max(0, 1 - dist / (reach + 5)) * Math.min(speed, 25)
@@ -2477,7 +3009,7 @@ function lightTank(p: T.Vector3, radius: number) {
   }
   if (pick >= 0) ignite(pick)
 }
-function blastTank(i: number) {
+export function blastTank(i: number) {
   const p = new T.Vector3().copy(targets[i].position).setY(1.7)
   fx.burst(p, true)
   heat.noise = 1
@@ -2514,6 +3046,11 @@ function dropSpan(i: number) {
   const center = at(bridge.center)
   fx.burst(center, true)
   if (pos.distanceTo(center) < 105) state.shake = Math.max(0.22, state.shake)
+}
+function deckCrack(s: number, side: number) {
+  const p = at(s, side * 9.4, 0.65)
+  fx.burst(p, true)
+  if (p.distanceToSquared(pos) < 75 ** 2) state.shake = Math.max(state.shake, 0.13)
 }
 function paradisePhysics(dt: number) {
   if (!sinking.active) {
@@ -2583,6 +3120,8 @@ function paradisePhysics(dt: number) {
     if (!titan.core) return
   }
   advanceBlasts(travelStep(dt), blastTank, dropSpan)
+}
+function deckSplash(dt: number) {
   for (const b of spans)
     if (b.age >= delay + 1.82 && b.age - dt < delay + 1.82 && !sinking.active) {
       const p = at(b.center)
@@ -2590,12 +3129,17 @@ function paradisePhysics(dt: number) {
     }
 }
 export function drive(dt: number) {
+  sampleStorm(pos.x,pos.y,pos.z,state.speed,cityDamage() && !sinking.active && !dive.active)
+  stormFrame(pos,state.speed,climate.flash.value,state.yaw)
   pedestrians.start.copy(pos)
   collisionBlocks()
   rubbleContacts()
+  moveFreight()
   accumulator += dt
   while (accumulator >= step) {
     if (paradise.active) paradisePhysics(step)
+    else if (!trip.map) advanceDeck(step, deckCrack, dropSpan)
+    if (!trip.map) deckSplash(step)
     simulate(step)
     accumulator -= step
   }
@@ -2627,7 +3171,11 @@ export function drive(dt: number) {
     if (crane.age >= 0 && crane.age < 4) {
       const before = crane.age
       crane.age += dt
-      if (before < 1.34 && crane.age >= 1.34) fx.burst(new T.Vector3(730, 2, crane.z), true)
+      if (before < crane.impact && crane.age >= crane.impact) {
+        fx.burst(new T.Vector3(crane.landX, 0.4, crane.z), true)
+        const distance = Math.hypot(pos.x - crane.landX, pos.z - crane.z, pos.y)
+        if (distance < 95) state.shake = Math.max(state.shake, (1 - distance / 95) * 0.17)
+      }
       if (before < 2.55 && crane.age >= 2.55) {
         if (!sinking.active) splash.value.set(741, crane.z, 0, 1)
         fx.burst(new T.Vector3(702, 0, crane.z), true)
@@ -2663,14 +3211,18 @@ export function drive(dt: number) {
           }
         : undefined,
     )
+  advanceSupports(fx.time(), warnSupport, breakSite)
   fx.update(dt, pos, cam, slabImpact)
+  if (failures.size) transferLoads()
   elapsed += dt
   const contactSpeed = pedestrians.update(
     dt,
     pos,
     state.yaw,
-    outbreakLive() || heistDrive.below || track.active || !!trip.map || inHills(pos.x, pos.z),
+    lantern.active || stripRun.active || outbreakLive() || heistDrive.below || track.active || !!trip.map || inHills(pos.x, pos.z),
     heat.free && !rush.active && !sinking.active && !stunt.duration,
+    worldTime.value,
+    cam.position,
   )
   if (contactSpeed) {
     pedestrianAlert(contactSpeed)
@@ -2683,7 +3235,7 @@ export function drive(dt: number) {
     heat.noise = Math.max(heat.noise, Math.min(0.58, contactSpeed * 0.022))
   }
   headlights(fleet, pos, elapsed)
-  effects(dt, state.damage, state.speed)
+  effects(dt, state.damage, state.speed, !state.flying && stunt.index<0 && !sinking.active && Math.abs(pos.y)<.15)
   const bodyBank = player.body.rotation.z
   kit.effect(currentCar(), power.left > 0, elapsed)
   // The sidewalk and the shop floor sit above the driving plane. Let the
@@ -2700,7 +3252,14 @@ export function drive(dt: number) {
   if (stunt.index < 0) pivot.rotation.z = roll.angle
   trails.step(pos, state.yaw, dt)
   poseStunt()
-  player.pose(state.speed, -state.steer, state.lift, state.boost, elapsed, dt, keys.has('KeyS'))
+  if (roof.active) {
+    const t = roof.duration ? roof.air/roof.duration : 0
+    const turn = Math.PI*2*T.MathUtils.smoothstep(t,0,1)
+    const extra = roof.bonus && roof.duration ? Math.PI*2*T.MathUtils.smoothstep(t,roof.trigger,1) : 0
+    pivot.rotation.set(roof.pitch*(1-t)+(roof.index===1?turn:0),
+      roof.spin ? turn : 0,(roof.index===0?turn:0)+extra,'YXZ')
+  }
+  player.pose(state.speed, -state.steer, state.lift, state.boost, elapsed, dt, keys.has('KeyS'),burnout.spin)
   player.wings.forEach((w, i) => {
     w.rotation.z += (i ? -1 : 1) * wingWear[i]
   })

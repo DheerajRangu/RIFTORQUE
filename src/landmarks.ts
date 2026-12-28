@@ -30,11 +30,13 @@ export function landmarks(scene: T.Scene) {
   }
   const box = make(new T.BoxGeometry(), metal, 180),
     light = make(new T.BoxGeometry(), luminous, 170)
-  const cylinder = make(new T.CylinderGeometry(1, 1, 1, 16)),
+  // Three concurrent sites. Candy Circuit has two 24-piece arches per
+  // site and each Ember Basin vortex carries 42 fragments.
+  const cylinder = make(new T.CylinderGeometry(1, 1, 1, 16), metal, 3 * 2 * 24),
     cone = make(new T.ConeGeometry(1, 1, 12))
   const ring = make(new T.TorusGeometry(1, 0.024, 5, 44), luminous)
   const ball = make(new T.IcosahedronGeometry(1), luminous, 192),
-    gem = make(new T.OctahedronGeometry(), metal, 100)
+    gem = make(new T.OctahedronGeometry(), metal, 3 * 42)
   const smoke = make(new T.PlaneGeometry(), mist, 150)
   const water = new T.InstancedMesh(
     new T.CircleGeometry(20, 64).rotateX(-Math.PI / 2),

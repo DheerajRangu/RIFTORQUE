@@ -37,7 +37,7 @@ function turbulence() {
   map.wrapS = map.wrapT = T.RepeatWrapping
   return map
 }
-export function wreckFire(parent: T.Group) {
+export function fireBatch(parent: T.Group, capacity:number, patrol=false) {
   const time = { value: 0 }
   const plume = new T.InstancedMesh(
     new T.PlaneGeometry(1, 1),
@@ -49,7 +49,7 @@ export function wreckFire(parent: T.Group) {
  void main(){
   v=uv;
   vec4 origin=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);
-  seed=instanceMatrix[3].z;
+  seed=${patrol?'instanceMatrix[0].z':'instanceMatrix[3].z'};
   vec2 size=vec2(instanceMatrix[0].x,instanceMatrix[1].y);
   origin.xy+=(position.xy+vec2(0.,.5))*size;
   gl_Position=projectionMatrix*origin;
@@ -63,6 +63,11 @@ export function wreckFire(parent: T.Group) {
   float x=u.x-.16*u.y+(n-.5)*(.14+.31*u.y);
   float density=(1.-smoothstep(.0,.11+.34*u.y,abs(x)))*(1.-smoothstep(.55,1.,u.y));
   float smoke=density*smoothstep(.17,.69,b*.58+n*.42);
+  ${patrol?`
+  float billow=texture2D(field,u*vec2(1.5,1.9)-vec2(.03,.19)*t+n*.56).r;
+  float column=1.-smoothstep(.03,.14+.28*u.y,abs(x+.08*(billow-.5)));
+  smoke=max(smoke,column*smoothstep(.04,.23,u.y)*(1.-smoothstep(.58,.99,u.y))*smoothstep(.09,.52,billow));
+  `:''}
   float fire=1.-smoothstep(.13,.37,u.y+abs(x)*1.42+(b-.5)*.53);
   vec3 c=mix(vec3(.022,.025,.032),vec3(.21,.185,.18),n*n);
   c+=vec3(.55,.103,.015)*exp(-u.y*7.)*density;
@@ -71,7 +76,7 @@ export function wreckFire(parent: T.Group) {
   #include <colorspace_fragment>
  }`,
     }),
-    abandoned.length,
+    capacity,
   )
   plume.layers.enable(5)
   const pool = new T.InstancedMesh(
@@ -83,11 +88,16 @@ export function wreckFire(parent: T.Group) {
       depthWrite: false,
       blending: T.AdditiveBlending,
     }),
-    abandoned.length,
+    capacity,
   )
   plume.frustumCulled = pool.frustumCulled = false
   parent.add(plume, pool)
   const pose = new T.Object3D()
+  plume.count=pool.count=0
+  return {time,plume,pool,pose}
+}
+export function wreckFire(parent:T.Group){
+  const {time,plume,pool,pose}=fireBatch(parent,abandoned.length)
   return () => {
     time.value = run.time
     let count = 0

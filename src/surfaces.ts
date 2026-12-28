@@ -3,6 +3,7 @@ import { mobile } from './mobile'
 import apartmentsUrl from './apartments.webp?inline'
 import palmUrl from './palm.webp?inline'
 import shopUrl from './retail.webp?inline'
+import marketUrl from './market-wall.webp?inline'
 import towerUrl from './towers.webp?inline'
 
 // Keep one decoded source per atlas. Districts can use different UV crops
@@ -27,6 +28,7 @@ function atlas(url: string) {
 }
 export const homes = atlas(apartmentsUrl),
   retail = atlas(shopUrl),
+  shopWall = atlas(marketUrl),
   palms = atlas(palmUrl),
   towersMap = atlas(towerUrl)
 import districtUrl from './districts.webp?inline'
